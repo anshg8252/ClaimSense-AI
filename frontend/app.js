@@ -13,6 +13,7 @@ function initClaimSenseApp() {
     let activeSection = "submit";
     let mySubmissionsData = [];
     let csrfToken = null;
+    let currentLang = localStorage.getItem("claimsense_lang") || "en";
 
     // -------------------------------------------------------------
     // Helper: HTML Entity Escaping (Prevent Stored & Reflected XSS)
@@ -219,15 +220,15 @@ function initClaimSenseApp() {
 
     async function checkBackendHealth() {
         if (statusIndicator) statusIndicator.className = "status-indicator";
-        if (statusBadge) statusBadge.textContent = (typeof currentLang !== "undefined" && currentLang === "hi") ? "सर्वर जांचा जा रहा है..." : "Checking backend...";
+        if (statusBadge) statusBadge.textContent = currentLang === "hi" ? "सर्वर जांचा जा रहा है..." : "Checking backend...";
 
-        const res = await safeFetchJson("/api/health");
+        const res = await safeFetchJson("/api/health/live");
         if (res.ok && res.data) {
             if (statusIndicator) statusIndicator.className = "status-indicator connected";
-            if (statusBadge) statusBadge.textContent = (typeof currentLang !== "undefined" && currentLang === "hi") ? "बैकएंड कनेक्टेड" : "Backend Connected";
+            if (statusBadge) statusBadge.textContent = currentLang === "hi" ? "बैकएंड कनेक्टेड" : "Backend Connected";
         } else {
             if (statusIndicator) statusIndicator.className = "status-indicator error";
-            if (statusBadge) statusBadge.textContent = (typeof currentLang !== "undefined" && currentLang === "hi") ? "बैकएंड डिस्कनेक्टेड" : "Backend Disconnected";
+            if (statusBadge) statusBadge.textContent = currentLang === "hi" ? "बैकएंड डिस्कनेक्टेड" : "Backend Disconnected";
         }
     }
     checkBackendHealth();
@@ -670,7 +671,7 @@ function initClaimSenseApp() {
     // -------------------------------------------------------------
     // 4b. Multilingual Support (English & Hindi Translations)
     // -------------------------------------------------------------
-    let currentLang = localStorage.getItem("claimsense_lang") || "en";
+    // currentLang is initialized at the top of initClaimSenseApp() to avoid TDZ errors.
 
     function t(key, fallback = "") {
         const tr = window.CLAIM_TRANSLATIONS || window.CLAIMSENSE_TRANSLATIONS || {};
