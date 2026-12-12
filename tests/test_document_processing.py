@@ -411,7 +411,7 @@ class Phase4DocumentProcessingTests(unittest.TestCase):
         missing = []
         if not any((repo_root / "datasets" / "CarDD_300" / "test" / "images").glob("*.jpg")):
             missing.append("datasets/CarDD_300")
-        if not (repo_root / "datasets" / "FUNSD" / "testing_data").is_dir():
+        if not (repo_root / "datasets" / "FUNSD" / "dataset" / "testing_data" / "annotations").is_dir():
             missing.append("datasets/FUNSD")
         if not (repo_root / "datasets" / "SROIE" / "train-00000-of-00001.parquet").is_file():
             missing.append("datasets/SROIE/train-00000-of-00001.parquet")
