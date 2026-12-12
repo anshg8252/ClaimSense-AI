@@ -40,7 +40,17 @@ def handle_shutdown(signum, frame):
     RUNNING = False
 
 
+<<<<<<< HEAD
+def run_worker_loop(
+    broker_type: str = "auto",
+    poll_interval: float = 1.0,
+    single_run: bool = False,
+    skip_schema_init: bool = False,
+    schema_wait_seconds: float = 15.0,
+):
+=======
 def run_worker_loop(broker_type: str = "auto", poll_interval: float = 1.0, single_run: bool = False):
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     """Main worker execution loop."""
     global RUNNING
     logger.info(f"Starting ClaimSense AI Task Worker [Broker: {broker_type}, PID: {os.getpid()}]")
@@ -50,9 +60,22 @@ def run_worker_loop(broker_type: str = "auto", poll_interval: float = 1.0, singl
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, handle_shutdown)
 
-    # Initialize database schemas
+<<<<<<< HEAD
+    # Initialize database connection (and schema unless owned by app service)
     db_uri = getattr(Config, "SQLALCHEMY_DATABASE_URI", "sqlite:///data/claimsense.db")
-    init_database(db_uri)
+    if skip_schema_init:
+        deadline = time.monotonic() + max(0.0, float(schema_wait_seconds))
+        while True:
+            try:
+                init_database(db_uri, create_schema=False)
+                break
+            except Exception as exc:
+                if not RUNNING or time.monotonic() >= deadline:
+                    logger.error(f"Worker refused to start: initialized database schema unavailable ({exc}).")
+                    raise
+                time.sleep(min(0.5, max(0.05, deadline - time.monotonic())))
+    else:
+        init_database(db_uri, create_schema=True)
 
     redis_broker = None
     effective_mode = "sqlite"
@@ -75,6 +98,20 @@ def run_worker_loop(broker_type: str = "auto", poll_interval: float = 1.0, singl
     else:
         effective_mode = "sqlite"
         logger.info(f"Worker running in explicit SQLite DB-polling mode (--broker {broker_type}).")
+=======
+    # Initialize database schemas
+    db_uri = getattr(Config, "SQLALCHEMY_DATABASE_URI", "sqlite:///data/claimsense.db")
+    init_database(db_uri)
+
+    redis_broker = None
+    if broker_type in ("redis", "auto"):
+        redis_broker = queue_manager.redis_broker
+        if redis_broker and redis_broker.is_healthy():
+            logger.info(f"Worker connected to Redis at {Config.REDIS_URL}")
+        else:
+            logger.warning("Redis is unreachable or not configured. Falling back to DB-polling broker.")
+            redis_broker = None
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
     worker_id = f"worker-{os.getpid()}-{int(time.time())}"
     tasks_processed = 0
@@ -90,6 +127,7 @@ def run_worker_loop(broker_type: str = "auto", poll_interval: float = 1.0, singl
                     logger.info(f"Worker recovered {recovered} stale tasks.")
 
             task_payload = None
+<<<<<<< HEAD
             redis_checked = False
 
             # 2. Strict Redis mode: never fall through to SQLite polling on empty blpop or connection errors
@@ -116,6 +154,24 @@ def run_worker_loop(broker_type: str = "auto", poll_interval: float = 1.0, singl
 
             # 3. Explicit SQLite polling mode (only when effective_mode == 'sqlite')
             elif effective_mode == "sqlite":
+=======
+
+            # 2. Try Redis queue if available
+            if redis_broker and redis_broker.is_healthy():
+                client = redis_broker._client
+                if client:
+                    # Non-blocking pop with short timeout
+                    raw = client.blpop(RedisTaskBroker.QUEUE_KEY, timeout=int(max(1, poll_interval)))
+                    if raw:
+                        _, val = raw
+                        try:
+                            task_payload = json.loads(val.decode("utf-8") if isinstance(val, bytes) else val)
+                        except Exception as parse_err:
+                            logger.error(f"Failed to parse Redis task JSON: {parse_err}")
+
+            # 3. Fallback to SQLite task table polling
+            if not task_payload:
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
                 with get_db_session() as db:
                     task_record = (
                         db.query(ProcessingTask)
@@ -141,12 +197,16 @@ def run_worker_loop(broker_type: str = "auto", poll_interval: float = 1.0, singl
                     worker_id=worker_id,
                 )
                 tasks_processed += 1
+<<<<<<< HEAD
                 outcome_lbl = (
                     result.get("status")
                     or result.get("observed_state")
                     or ("completed" if result.get("success") else "skipped_or_failed")
                 )
                 logger.info(f"Task '{task_id}' finished with status: {outcome_lbl}")
+=======
+                logger.info(f"Task '{task_id}' completed with status: {result.get('status')}")
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
                 if single_run:
                     logger.info("Single-run flag active; exiting worker loop.")
@@ -155,8 +215,12 @@ def run_worker_loop(broker_type: str = "auto", poll_interval: float = 1.0, singl
                 if single_run:
                     logger.info("No queued tasks discovered in single-run mode; exiting.")
                     break
+<<<<<<< HEAD
                 if not redis_checked:
                     time.sleep(poll_interval)
+=======
+                time.sleep(poll_interval)
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
         except Exception as exc:
             logger.error(f"Unexpected worker loop exception: {exc}", exc_info=True)
@@ -167,6 +231,7 @@ def run_worker_loop(broker_type: str = "auto", poll_interval: float = 1.0, singl
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="ClaimSense AI Asynchronous Task Worker")
+<<<<<<< HEAD
     parser.add_argument(
         "--broker",
         default="auto",
@@ -175,10 +240,31 @@ if __name__ == "__main__":
     )
     parser.add_argument("--interval", type=float, default=1.0, help="Poll interval in seconds")
     parser.add_argument("--single-run", action="store_true", help="Process at most one job then exit")
+    parser.add_argument(
+        "--skip-schema-init",
+        action="store_true",
+        help="Verify initialized DB schema without executing DDL (used when app owns schema initialization)",
+    )
+    parser.add_argument(
+        "--schema-wait-seconds",
+        type=float,
+        default=15.0,
+        help="Seconds to wait for initialized DB schema when --skip-schema-init is set",
+    )
+=======
+    parser.add_argument("--broker", default="auto", choices=["auto", "redis", "threaded"], help="Task broker type")
+    parser.add_argument("--interval", type=float, default=1.0, help="Poll interval in seconds")
+    parser.add_argument("--single-run", action="store_true", help="Process at most one job then exit")
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     args = parser.parse_args()
 
     run_worker_loop(
         broker_type=args.broker,
         poll_interval=args.interval,
         single_run=args.single_run,
+<<<<<<< HEAD
+        skip_schema_init=args.skip_schema_init,
+        schema_wait_seconds=args.schema_wait_seconds,
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     )

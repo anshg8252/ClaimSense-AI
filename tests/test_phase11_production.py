@@ -104,6 +104,7 @@ class TestPhase11ProductionHardening(unittest.TestCase):
 
     # 1. WSGI Entrypoint Test
     def test_01_wsgi_application_entrypoint(self):
+<<<<<<< HEAD
         """Verify wsgi.py exports valid application callables using isolated test DB config."""
         import sys
 
@@ -131,6 +132,13 @@ class TestPhase11ProductionHardening(unittest.TestCase):
             Config.DATA_FOLDER = orig_data
             sys.modules.pop("wsgi", None)
             init_database(self.test_config.SQLALCHEMY_DATABASE_URI)
+=======
+        """Verify wsgi.py exports valid application callables."""
+        import wsgi
+        self.assertIsInstance(wsgi.app, Flask)
+        self.assertIsInstance(wsgi.application, Flask)
+        self.assertEqual(wsgi.app, wsgi.application)
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
     # 2. Health, Live, and Ready Probes Test
     def test_02_health_endpoints_live_and_ready(self):
@@ -351,6 +359,15 @@ class TestPhase11ProductionHardening(unittest.TestCase):
         self.assertIn("claimsense-nginx", compose_text)
         self.assertIn("5001", compose_text)
 
+<<<<<<< HEAD
+        app_config = compose_text.split("\n  app:\n", 1)[1].split("\n  worker:\n", 1)[0]
+        worker_config = compose_text.split("\n  worker:\n", 1)[1].split("\n  nginx:\n", 1)[0]
+        self.assertIn("/api/health/ready", app_config)
+        self.assertIn("app:\n        condition: service_healthy", worker_config)
+        self.assertIn("redis:\n        condition: service_healthy", worker_config)
+
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         # Validate Nginx config
         vh_text = vh_conf.read_text(encoding="utf-8")
         self.assertIn("client_max_body_size 16M", vh_text)

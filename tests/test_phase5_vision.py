@@ -39,7 +39,10 @@ from backend.services.vision import (
     CARDD_CLASS_NAMES,
 )
 from backend.services.receipt import generate_document_intelligence_report_pdf
+<<<<<<< HEAD
 from tests.fixtures import get_sample_vehicle_image_path, has_real_cardd_sample_image
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
 
 class Phase5VisionTestSuite(unittest.TestCase):
@@ -49,10 +52,14 @@ class Phase5VisionTestSuite(unittest.TestCase):
     def setUpClass(cls):
         cls.repo_root = Path(__file__).resolve().parents[1]
         cls.cardd_dir = cls.repo_root / "datasets" / "CarDD_300"
+<<<<<<< HEAD
         vehicle_damage_best = cls.repo_root / "models" / "vehicle_damage" / "best.pt"
         cls.weights_path = (
             vehicle_damage_best if vehicle_damage_best.is_file() else (cls.repo_root / "models" / "phase5" / "best.pt")
         )
+=======
+        cls.weights_path = cls.repo_root / "models" / "vehicle_damage" / "best.pt"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -99,6 +106,7 @@ class Phase5VisionTestSuite(unittest.TestCase):
     # -------------------------------------------------------------
     def test_cardd_dataset_splits_and_integrity(self):
         """Verifies untouched CarDD dataset directories, image counts, and formats."""
+<<<<<<< HEAD
         train_imgs = list((self.cardd_dir / "train" / "images").glob("*.jpg"))
         val_imgs = list((self.cardd_dir / "val" / "images").glob("*.jpg"))
         test_imgs = list((self.cardd_dir / "test" / "images").glob("*.jpg"))
@@ -108,6 +116,13 @@ class Phase5VisionTestSuite(unittest.TestCase):
             )
 
         self.assertTrue(self.cardd_dir.exists(), f"CarDD dataset directory missing: {self.cardd_dir}")
+=======
+        self.assertTrue(self.cardd_dir.exists(), f"CarDD dataset directory missing: {self.cardd_dir}")
+        
+        train_imgs = list((self.cardd_dir / "train" / "images").glob("*.jpg"))
+        val_imgs = list((self.cardd_dir / "val" / "images").glob("*.jpg"))
+        test_imgs = list((self.cardd_dir / "test" / "images").glob("*.jpg"))
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
         self.assertEqual(len(train_imgs), 210, "CarDD train split must contain exactly 210 images.")
         self.assertEqual(len(val_imgs), 45, "CarDD val split must contain exactly 45 images.")
@@ -127,10 +142,14 @@ class Phase5VisionTestSuite(unittest.TestCase):
         """Verifies best.pt model checkpoint exists and is loadable with 6 classes."""
         phase5_best = self.repo_root / "models" / "phase5" / "best.pt"
         self.assertTrue(phase5_best.exists(), f"Phase 5 checkpoint missing: {phase5_best}")
+<<<<<<< HEAD
         phase5_last = self.repo_root / "models" / "phase5" / "last.pt"
         if phase5_last.exists():
             # Optional training-resume artifact excluded from Git LFS (runtime uses best.pt only)
             self.assertGreater(phase5_last.stat().st_size, 0)
+=======
+        self.assertTrue((self.repo_root / "models" / "phase5" / "last.pt").exists())
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         self.assertTrue((self.repo_root / "models" / "phase5" / "dataset.yaml").exists())
         self.assertTrue(self.weights_path.exists(), f"Trained weights checkpoint not found: {self.weights_path}")
         detector = VehicleDamageDetector.get_instance(phase5_best)
@@ -172,6 +191,7 @@ class Phase5VisionTestSuite(unittest.TestCase):
 
     def test_detector_inference_on_real_cardd_image(self):
         """Runs detector on real CarDD test image and verifies structured detections."""
+<<<<<<< HEAD
         if not has_real_cardd_sample_image(self.repo_root):
             self.skipTest(
                 "External dataset datasets/CarDD_300/test/images/000023.jpg is unavailable (excluded from Git); "
@@ -179,6 +199,10 @@ class Phase5VisionTestSuite(unittest.TestCase):
             )
         detector = VehicleDamageDetector.get_instance(self.weights_path)
         test_img_path = get_sample_vehicle_image_path(self.repo_root)
+=======
+        detector = VehicleDamageDetector.get_instance(self.weights_path)
+        test_img_path = self.cardd_dir / "test" / "images" / "000023.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         self.assertTrue(test_img_path.exists())
 
         res = detector.detect_damage(test_img_path, conf_threshold=0.10)
@@ -270,18 +294,26 @@ class Phase5VisionTestSuite(unittest.TestCase):
             data = res.get_json()
             self.assertTrue(data["success"])
             self.assertEqual(data["status"], "ready")
+<<<<<<< HEAD
             self.assertEqual(data["model_name"], "YOLOv8s-CarDD")
             self.assertEqual(data["model_architecture"], "YOLOv8s")
+=======
+            self.assertEqual(data["model_name"], "YOLOv8n-CarDD")
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
             self.assertIn("evaluation_metrics", data)
 
     def test_analyze_damage_endpoint_and_persistence(self):
         """Verifies POST /api/claims/<claim_id>/analyze-damage runs inference, persists to DB, and creates annotated image."""
+<<<<<<< HEAD
         if not has_real_cardd_sample_image(self.repo_root):
             self.skipTest(
                 "External dataset datasets/CarDD_300/test/images/000023.jpg is unavailable (excluded from Git); "
                 "YOLOv8s-CarDD requires realistic damage photography for positive detections."
             )
         real_img = get_sample_vehicle_image_path(self.repo_root)
+=======
+        real_img = self.cardd_dir / "test" / "images" / "000023.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         cid = self._create_test_claim(real_img)
 
         # 1. Execute damage analysis
@@ -325,7 +357,11 @@ class Phase5VisionTestSuite(unittest.TestCase):
 
     def test_damage_endpoints_access_authorization(self):
         """Verifies unauthorized users cannot access damage analysis endpoints."""
+<<<<<<< HEAD
         real_img = get_sample_vehicle_image_path(self.repo_root)
+=======
+        real_img = self.cardd_dir / "test" / "images" / "000023.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         cid = self._create_test_claim(real_img)
 
         # Logout user
@@ -341,7 +377,11 @@ class Phase5VisionTestSuite(unittest.TestCase):
     # -------------------------------------------------------------
     def test_consolidated_pdf_includes_vehicle_damage_section(self):
         """Verifies generated report PDF includes the Phase 5 Vehicle Damage Detection Analysis section."""
+<<<<<<< HEAD
         real_img = get_sample_vehicle_image_path(self.repo_root)
+=======
+        real_img = self.cardd_dir / "test" / "images" / "000023.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         cid = self._create_test_claim(real_img)
 
         # Run damage analysis first
@@ -405,11 +445,14 @@ class Phase5VisionTestSuite(unittest.TestCase):
 
     def test_replacement_photograph_workflow_and_audit_preservation(self):
         """Verifies uploading an authentic replacement photo enables damage analysis while preserving original audit trail."""
+<<<<<<< HEAD
         if not has_real_cardd_sample_image(self.repo_root):
             self.skipTest(
                 "External dataset datasets/CarDD_300/test/images/000023.jpg is unavailable (excluded from Git); "
                 "YOLOv8s-CarDD requires realistic damage photography for positive detections."
             )
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         # 1. Start with synthetic graphic
         synth_img = Image.new("RGB", (900, 600), color=(248, 250, 252))
         synth_path = self.tmp / "initial_synthetic_graphic.jpg"
@@ -417,7 +460,11 @@ class Phase5VisionTestSuite(unittest.TestCase):
         cid = self._create_test_claim(synth_path)
 
         # 2. Upload authentic replacement photograph from CarDD dataset
+<<<<<<< HEAD
         real_img_path = get_sample_vehicle_image_path(self.repo_root)
+=======
+        real_img_path = self.cardd_dir / "test" / "images" / "000023.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         with open(real_img_path, "rb") as f:
             real_bytes = f.read()
 
@@ -465,7 +512,11 @@ class Phase5VisionTestSuite(unittest.TestCase):
     # -------------------------------------------------------------
     def test_opencv_preprocessing_and_quality_assessment(self):
         """Verifies OpenCV preprocessing pipeline, CLAHE enhancement, bilateral denoising, and edge detection."""
+<<<<<<< HEAD
         real_img_path = get_sample_vehicle_image_path(self.repo_root)
+=======
+        real_img_path = self.cardd_dir / "test" / "images" / "000023.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         pil_img, np_img, meta = load_and_preprocess_image(real_img_path)
 
         # 1. Quality Assessment
@@ -495,7 +546,11 @@ class Phase5VisionTestSuite(unittest.TestCase):
     def test_opencv_fallback_detection_mode(self):
         """Verifies detector in OpenCV fallback mode returns zero semantic damage detections and rich CV observations."""
         detector = VehicleDamageDetector.get_instance(self.weights_path)
+<<<<<<< HEAD
         real_img_path = get_sample_vehicle_image_path(self.repo_root)
+=======
+        real_img_path = self.cardd_dir / "test" / "images" / "000023.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
         res = detector.detect_damage(real_img_path, force_opencv_fallback=True)
         self.assertEqual(res["detection_method"], "opencv_traditional_cv")
@@ -511,7 +566,11 @@ class Phase5VisionTestSuite(unittest.TestCase):
 
     def test_opencv_visual_analysis_generation(self):
         """Verifies OpenCV visual analysis produces diagnostic visualization without false damage boxes."""
+<<<<<<< HEAD
         real_img_path = get_sample_vehicle_image_path(self.repo_root)
+=======
+        real_img_path = self.cardd_dir / "test" / "images" / "000023.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         pil_img, np_img, meta = load_and_preprocess_image(real_img_path)
         qa = assess_image_quality(np_img)
         contours = detect_edges_and_contours(np_img)
@@ -528,7 +587,11 @@ class Phase5VisionTestSuite(unittest.TestCase):
 
     def test_api_analyze_damage_with_opencv_fallback(self):
         """Verifies POST /api/claims/<claim_id>/analyze-damage with fallback=true persists fallback record and produces valid PDF."""
+<<<<<<< HEAD
         real_img = get_sample_vehicle_image_path(self.repo_root)
+=======
+        real_img = self.cardd_dir / "test" / "images" / "000023.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         cid = self._create_test_claim(real_img)
 
         # 1. Execute damage analysis in fallback mode
@@ -575,7 +638,11 @@ class Phase5VisionTestSuite(unittest.TestCase):
     # -------------------------------------------------------------
     def test_pdf_page5_completed_yolov8_analysis(self):
         """Verifies completed YOLOv8 analysis populates Page 5 with live detections, confidence, and latency."""
+<<<<<<< HEAD
         real_img = get_sample_vehicle_image_path(self.repo_root)
+=======
+        real_img = self.cardd_dir / "test" / "images" / "000023.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         cid = self._create_test_claim(real_img)
 
         # 1. Run YOLOv8 damage analysis
@@ -604,7 +671,11 @@ class Phase5VisionTestSuite(unittest.TestCase):
 
     def test_pdf_page5_opencv_fallback_analysis(self):
         """Verifies OpenCV fallback analysis populates Page 5 with structural diagnostics and no fake detections."""
+<<<<<<< HEAD
         real_img = get_sample_vehicle_image_path(self.repo_root)
+=======
+        real_img = self.cardd_dir / "test" / "images" / "000023.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         cid = self._create_test_claim(real_img)
 
         # 1. Run damage analysis with OpenCV fallback forced
@@ -635,7 +706,11 @@ class Phase5VisionTestSuite(unittest.TestCase):
 
     def test_pdf_page5_no_analysis_displays_pending(self):
         """Verifies Page 5 displays Pending when no analysis has been executed for the claim."""
+<<<<<<< HEAD
         real_img = get_sample_vehicle_image_path(self.repo_root)
+=======
+        real_img = self.cardd_dir / "test" / "images" / "000023.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         cid = self._create_test_claim(real_img)
 
         # Clear auto-executed analysis to test pre-inference Pending state
@@ -656,7 +731,11 @@ class Phase5VisionTestSuite(unittest.TestCase):
 
     def test_pdf_page5_failed_analysis_displays_failed(self):
         """Verifies Page 5 displays Failed when vehicle damage analysis recorded a failure status."""
+<<<<<<< HEAD
         real_img = get_sample_vehicle_image_path(self.repo_root)
+=======
+        real_img = self.cardd_dir / "test" / "images" / "000023.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         cid = self._create_test_claim(real_img)
 
         # Insert a failed analysis record directly into DB
@@ -690,12 +769,16 @@ class Phase5VisionTestSuite(unittest.TestCase):
 
     def test_pdf_page5_cross_claim_isolation(self):
         """Verifies Page 5 strictly isolates claims and never displays another claim's analysis results."""
+<<<<<<< HEAD
         if not has_real_cardd_sample_image(self.repo_root):
             self.skipTest(
                 "External dataset datasets/CarDD_300/test/images/000023.jpg is unavailable (excluded from Git); "
                 "YOLOv8s-CarDD requires realistic damage photography for positive detections."
             )
         real_img = get_sample_vehicle_image_path(self.repo_root)
+=======
+        real_img = self.cardd_dir / "test" / "images" / "000023.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         cid_a = self._create_test_claim(real_img)
         cid_b = self._create_test_claim(real_img)
 
@@ -743,7 +826,11 @@ class Phase5VisionTestSuite(unittest.TestCase):
 
     def test_pdf_page5_regenerating_pdf_after_inference_updates_page5(self):
         """Verifies generating a PDF before inference shows Pending, and regenerating after inference shows Completed."""
+<<<<<<< HEAD
         real_img = get_sample_vehicle_image_path(self.repo_root)
+=======
+        real_img = self.cardd_dir / "test" / "images" / "000023.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         cid = self._create_test_claim(real_img)
 
         # Clear initial auto-analysis to test pre-inference Pending state
@@ -779,12 +866,16 @@ class Phase5VisionTestSuite(unittest.TestCase):
     # -------------------------------------------------------------
     def test_auto_execution_on_new_claim_submission(self):
         """Verifies submitting a new claim with valid photo immediately triggers Phase 5 without manual intervention."""
+<<<<<<< HEAD
         if not has_real_cardd_sample_image(self.repo_root):
             self.skipTest(
                 "External dataset datasets/CarDD_300/test/images/000023.jpg is unavailable (excluded from Git); "
                 "YOLOv8s-CarDD requires realistic damage photography for positive detections."
             )
         real_img = get_sample_vehicle_image_path(self.repo_root)
+=======
+        real_img = self.cardd_dir / "test" / "images" / "000023.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         cid = self._create_test_claim(real_img)
 
         # 1. Verify VehicleDamageAnalysis was automatically created in DB on claim submission
@@ -843,11 +934,14 @@ class Phase5VisionTestSuite(unittest.TestCase):
 
     def test_replacement_photo_auto_triggers_fresh_analysis(self):
         """Verifies uploading replacement photo for a flagged claim automatically executes fresh analysis."""
+<<<<<<< HEAD
         if not has_real_cardd_sample_image(self.repo_root):
             self.skipTest(
                 "External dataset datasets/CarDD_300/test/images/000023.jpg is unavailable (excluded from Git); "
                 "YOLOv8s-CarDD requires realistic damage photography for positive detections."
             )
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         # 1. Initial claim with synthetic graphic
         synth_img = Image.new("RGB", (900, 600), color=(248, 250, 252))
         synth_path = self.tmp / "flagged_initial.jpg"
@@ -858,7 +952,11 @@ class Phase5VisionTestSuite(unittest.TestCase):
             self.assertEqual(db.query(VehicleDamageAnalysis).filter_by(claim_id=cid).count(), 0)
 
         # 2. Upload authentic replacement photo
+<<<<<<< HEAD
         real_img_path = get_sample_vehicle_image_path(self.repo_root)
+=======
+        real_img_path = self.cardd_dir / "test" / "images" / "000023.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         with open(real_img_path, "rb") as f:
             real_bytes = f.read()
 
@@ -892,7 +990,11 @@ class Phase5VisionTestSuite(unittest.TestCase):
 
     def test_pdf_download_idempotency_no_duplicate_inference(self):
         """Verifies repeated PDF generation does not re-run YOLO or create duplicate database records."""
+<<<<<<< HEAD
         real_img = get_sample_vehicle_image_path(self.repo_root)
+=======
+        real_img = self.cardd_dir / "test" / "images" / "000023.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         cid = self._create_test_claim(real_img)
 
         # Initial analysis count
@@ -915,8 +1017,13 @@ class Phase5VisionTestSuite(unittest.TestCase):
 
     def test_two_new_claims_isolated_auto_execution(self):
         """Verifies two different new claims execute inference independently and never mix results."""
+<<<<<<< HEAD
         img1 = get_sample_vehicle_image_path(self.repo_root)
         img2 = get_sample_vehicle_image_path(self.repo_root, alternate=True)
+=======
+        img1 = self.cardd_dir / "test" / "images" / "000023.jpg"
+        img2 = self.cardd_dir / "test" / "images" / "000042.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         cid1 = self._create_test_claim(img1)
         cid2 = self._create_test_claim(img2)
 
@@ -948,7 +1055,11 @@ class Phase5VisionTestSuite(unittest.TestCase):
     def test_concurrent_claim_damage_detection_thread_safety(self):
         """Verifies thread-locking prevents concurrent duplicate inference on the same claim."""
         import threading
+<<<<<<< HEAD
         real_img = get_sample_vehicle_image_path(self.repo_root)
+=======
+        real_img = self.cardd_dir / "test" / "images" / "000023.jpg"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         cid = self._create_test_claim(real_img)
 
         # Clear to test concurrency from unanalyzed state
@@ -981,6 +1092,7 @@ class Phase5VisionTestSuite(unittest.TestCase):
             self.assertEqual(count, 1, "Thread safety must prevent duplicate analysis creation.")
 
     def test_kcm0_history_and_integrity_preserved(self):
+<<<<<<< HEAD
         """Verifies previous claim CLM-20261116-KCM0 records and YOLOv8 detections are preserved in an isolated DB copy."""
         from sqlalchemy import create_engine
         from sqlalchemy.orm import sessionmaker
@@ -1023,6 +1135,35 @@ class Phase5VisionTestSuite(unittest.TestCase):
             if prod_engine is not None:
                 prod_engine.dispose()
             shutil.rmtree(temp_dir, ignore_errors=True)
+=======
+        """Verifies previous claim CLM-20261116-KCM0 records and YOLOv8 detections are preserved in production database."""
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+        prod_db_path = self.repo_root / "data" / "claimsense.db"
+        if not prod_db_path.exists():
+            prod_db_path = self.repo_root / "backend" / "database" / "claimsense.db"
+        if not prod_db_path.exists():
+            self.skipTest("Production database not found.")
+        prod_engine = create_engine(f"sqlite:///{prod_db_path}")
+        ProdSession = sessionmaker(bind=prod_engine)
+        with ProdSession() as prod_db:
+            try:
+                kcm0_claim = prod_db.query(Claim).filter_by(claim_id="CLM-20261116-KCM0").first()
+            except Exception:
+                self.skipTest("Claims table not available in target database.")
+                return
+            if not kcm0_claim:
+                self.skipTest("Historical claim CLM-20261116-KCM0 not present in database.")
+                return
+            analyses = prod_db.query(VehicleDamageAnalysis).filter_by(claim_id="CLM-20261116-KCM0").all()
+            self.assertGreater(len(analyses), 0)
+            latest = sorted(analyses, key=lambda a: a.id)[-1]
+            self.assertEqual(latest.analysis_status, "completed")
+            self.assertEqual(latest.detection_method, "yolov8_cardd")
+            self.assertGreater(latest.total_detections, 0)
+            detections = prod_db.query(VehicleDamageDetection).filter_by(analysis_id=latest.id).all()
+            self.assertEqual(len(detections), latest.total_detections)
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
 
 if __name__ == "__main__":

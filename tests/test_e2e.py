@@ -32,7 +32,10 @@ from backend.config import Config
 from backend.database.db import get_db_session, init_database, close_engine
 from backend.database.models import User, Claim, Document, ClaimImage, VehicleDamageAnalysis, ClaimNLPAnalysis, ClaimVerificationRun, VerificationFinding
 from backend.utils.validators import is_valid_claim_id_format
+<<<<<<< HEAD
 from tests.fixtures import get_sample_vehicle_image_path, has_real_cardd_sample_image
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
 
 class MasterSystemE2ETestSuite(unittest.TestCase):
@@ -41,7 +44,12 @@ class MasterSystemE2ETestSuite(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.repo_root = Path(__file__).resolve().parents[1]
+<<<<<<< HEAD
         cls.cardd_img = get_sample_vehicle_image_path(cls.repo_root)
+=======
+        cls.cardd_img = cls.repo_root / "datasets" / "CarDD_300" / "test" / "images" / "000023.jpg"
+        assert cls.cardd_img.exists(), f"CarDD test image missing at {cls.cardd_img}"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         cls.img_bytes = cls.cardd_img.read_bytes()
 
     def setUp(self):
@@ -314,11 +322,14 @@ class MasterSystemE2ETestSuite(unittest.TestCase):
     # -------------------------------------------------------------------------
     def test_05_computer_vision_damage_detection_and_idempotency(self):
         """Verifies YOLOv8 damage detection inference, detection classes, and idempotency."""
+<<<<<<< HEAD
         if not has_real_cardd_sample_image(self.repo_root):
             self.skipTest(
                 "External dataset datasets/CarDD_300/test/images/000023.jpg is unavailable "
                 "(excluded from Git); YOLOv8s-CarDD requires realistic damage photography for positive detections."
             )
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         self._register_user("rsharma")
         self._login("rsharma")
         claim_id = self._submit_sample_claim()

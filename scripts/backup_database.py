@@ -41,6 +41,7 @@ def backup_sqlite_database(
         print(f"[ERROR] Source database does not exist: {source_db_path}", file=sys.stderr)
         return False, None, None
 
+<<<<<<< HEAD
     if source_db_path.stat().st_size == 0:
         print(
             f"[ERROR] Source database is empty (0 bytes): {source_db_path}. "
@@ -49,6 +50,8 @@ def backup_sqlite_database(
         )
         return False, None, None
 
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     if not dry_run:
         backup_dir.mkdir(parents=True, exist_ok=True)
 
@@ -136,6 +139,7 @@ def verify_backup(backup_path: Path) -> bool:
         return False
 
 
+<<<<<<< HEAD
 def restore_sqlite_database(backup_path: Path, target_db_path: Path) -> bool:
     """Restores a verified SQLite backup archive into target_db_path using the sqlite3 backup API."""
     backup_path = Path(backup_path).resolve()
@@ -176,12 +180,20 @@ def resolve_default_db_path() -> str:
 
 def main():
     default_db = resolve_default_db_path()
+=======
+def main():
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     parser = argparse.ArgumentParser(description="ClaimSense AI SQLite Online Backup Utility")
     parser.add_argument(
         "--db",
         type=str,
+<<<<<<< HEAD
         default=default_db,
         help=f"Path to source SQLite database (default: {default_db})",
+=======
+        default="data/claimsense.db",
+        help="Path to source SQLite database (default: data/claimsense.db)",
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     )
     parser.add_argument(
         "--dest",

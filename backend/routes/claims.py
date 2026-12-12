@@ -21,6 +21,7 @@ from backend.database.models import (
     ClaimNLPAnalysis,
     ClaimVerificationRun,
     VerificationFinding,
+<<<<<<< HEAD
     Report,
 )
 
@@ -44,6 +45,9 @@ def _to_utc_datetime(value) -> datetime | None:
     else:
         return None
     return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+=======
+)
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 from backend.services.ocr.document_service import ingest_extracted_claim_data, process_document
 from backend.services.receipt import (
     generate_claim_receipt_pdf,
@@ -352,6 +356,7 @@ def submit_claim():
 
         logger.info(f"Successfully processed and stored claim in disk and SQLite: {claim_id}")
 
+<<<<<<< HEAD
         auto_verdict = None
         if str(request.args.get("auto_verify", "")).lower() in ("true", "1", "yes"):
             try:
@@ -360,14 +365,19 @@ def submit_claim():
             except Exception as auto_verdict_exc:
                 logger.warning(f"Optional sync auto-verdict failed for claim {claim_id}: {auto_verdict_exc}")
 
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         return jsonify({
             "success": True,
             "claim_id": claim_id,
             "message": "Claim submitted successfully",
             "receipt_url": f"/api/claims/{claim_id}/receipt",
             "damage_analysis": auto_damage_analysis,
+<<<<<<< HEAD
             "verdict": auto_verdict,
             "final_verdict": auto_verdict.get("final_verdict") if isinstance(auto_verdict, dict) else None,
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
             "data": {
                 "claim_id": claim_id,
                 "user_id": current_user_id,
@@ -377,8 +387,11 @@ def submit_claim():
                 "accident_date": metadata["accident_date"],
                 "claim_description": metadata["claim_description"],
                 "status": "SUBMITTED",
+<<<<<<< HEAD
                 "final_verdict": auto_verdict.get("final_verdict") if isinstance(auto_verdict, dict) else None,
                 "verdict": auto_verdict,
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
                 "files_count": len(saved_files),
                 "created_at": metadata["created_at"],
             },
@@ -688,6 +701,7 @@ def get_claim_document_report(claim_id: str):
                 "message": "You are not authorized to access this document intelligence report.",
             }), 403
 
+<<<<<<< HEAD
         # Auto-compute verdict if verification already ran cleanly before Final Verdict existed
         if claim.final_verdict is None and len(claim.verification_runs) > 0:
             try:
@@ -721,6 +735,11 @@ def get_claim_document_report(claim_id: str):
             is_before_evidence = latest_ev_dt is not None and (frozen_dt is None or frozen_dt < latest_ev_dt)
             frozen_is_fresh = frozen_dt is not None and not is_before_decision and not is_before_evidence
         if frozen_is_fresh:
+=======
+        # Check for active frozen report snapshot first (Phase 11 Hybrid Two-Tier model)
+        frozen = get_active_frozen_report(claim_id, report_type="VERIFICATION_AUDIT")
+        if frozen and Path(frozen["report_path"]).exists():
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
             resp = send_file(
                 frozen["report_path"],
                 mimetype="application/pdf",
@@ -803,8 +822,12 @@ def freeze_claim_report(claim_id: str):
             claim_id=claim_id,
             user_id=user_id,
             report_type="VERIFICATION_AUDIT",
+<<<<<<< HEAD
             upload_root=current_app.config.get("UPLOAD_FOLDER"),
             reports_root=current_app.config.get("REPORTS_FOLDER"),
+=======
+            upload_root=current_app.config.get("REPORTS_FOLDER"),
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         )
         if not report_meta:
             return jsonify({
@@ -1012,7 +1035,10 @@ def get_claim_receipt(claim_id: str):
             "accident_date": claim_dict.get("accident_date"),
             "claim_description": claim_dict.get("claim_description"),
             "status": claim_dict.get("status", "SUBMITTED"),
+<<<<<<< HEAD
             "final_verdict": claim_dict.get("verdict"),
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
             "created_at": claim_dict.get("created_at"),
             "documents": claim_dict.get("documents", []),
             "images": claim_dict.get("images", []),
@@ -1152,6 +1178,7 @@ def replace_claim_image(claim_id: str):
             created_at=datetime.now(timezone.utc),
         )
         db.add(new_img_rec)
+<<<<<<< HEAD
 
         # Invalidate any stale final verdict and mark older frozen reports SUPERSEDED
         claim.final_verdict = None
@@ -1167,6 +1194,8 @@ def replace_claim_image(claim_id: str):
         for rep in prior_active_reports:
             rep.status = "SUPERSEDED"
 
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         db.commit()
         new_image_id = new_img_rec.image_id
 
@@ -1595,24 +1624,37 @@ def get_vision_status():
     """Returns the operational status of the vehicle damage detection model and CarDD benchmark."""
     try:
         detector = VehicleDamageDetector.get_instance()
+<<<<<<< HEAD
         eval_metrics = get_model_evaluation_metrics(model_name=detector.model_name)
         model_avail = detector.is_model_available()
         classes = detector.class_names
         dataset_label = eval_metrics.get("dataset_short") or (
             "CarDD-4000" if "yolov8s" in str(detector.model_name).lower() else "CarDD-300"
         )
+=======
+        eval_metrics = get_model_evaluation_metrics()
+        model_avail = detector.is_model_available()
+        classes = detector.class_names
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         return jsonify({
             "success": True,
             "status": "ready" if model_avail else "fallback_ready",
             "model_available": model_avail,
             "detection_method": detector.detection_method,
             "model_name": detector.model_name,
+<<<<<<< HEAD
             "model_architecture": getattr(detector, "model_architecture", "YOLOv8"),
             "model_version": detector.model_version,
             "model_path": str(detector.model_path) if detector.model_path else None,
             "device": detector.device,
             "dataset": dataset_label,
             "benchmark_provenance": eval_metrics.get("benchmark_provenance", "static_precomputed_test_evaluation"),
+=======
+            "model_version": detector.model_version,
+            "model_path": str(detector.model_path) if detector.model_path else None,
+            "device": detector.device,
+            "dataset": "CarDD",
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
             "classes": classes,
             "evaluation_metrics": eval_metrics.get("overall_metrics"),
             "per_class_metrics": eval_metrics.get("per_class_metrics"),
@@ -1714,12 +1756,15 @@ def analyze_claim_description(claim_id: str):
             updated_at=now_utc,
         )
         db.add(analysis_rec)
+<<<<<<< HEAD
         for rep in (
             db.query(Report)
             .filter_by(claim_id=claim_id, report_type="VERIFICATION_AUDIT", status="ACTIVE")
             .all()
         ):
             rep.status = "SUPERSEDED"
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         db.commit()
 
         # Update metadata.json if present
@@ -1991,7 +2036,10 @@ def verify_claim_cross_source(claim_id: str):
             "success": True,
             "claim_id": claim_id,
             "verification": verification_result,
+<<<<<<< HEAD
             "verdict": verification_result.get("final_verdict"),
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         }), 200
     except VerificationPipelineError as v_err:
         return jsonify({
@@ -2042,16 +2090,23 @@ def get_claim_verification(claim_id: str):
             }), 404
 
         latest_run = sorted(claim.verification_runs, key=lambda r: r.id)[-1]
+<<<<<<< HEAD
         verification_payload = latest_run.to_dict(include_findings=True)
         verdict_payload = claim.get_final_verdict_dict()
         if verdict_payload and "final_verdict" not in verification_payload:
             verification_payload["final_verdict"] = verdict_payload
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         return jsonify({
             "success": True,
             "claim_id": claim_id,
             "verified": True,
+<<<<<<< HEAD
             "verification": verification_payload,
             "verdict": verdict_payload,
+=======
+            "verification": latest_run.to_dict(include_findings=True),
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         }), 200
 
 
@@ -2115,7 +2170,10 @@ def get_claim_verification_summary(claim_id: str):
 
         latest_run = sorted(claim.verification_runs, key=lambda r: r.id)[-1]
         data = latest_run.to_dict(include_findings=False)
+<<<<<<< HEAD
         verdict_payload = claim.get_final_verdict_dict()
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
         return jsonify({
             "success": True,
@@ -2130,6 +2188,7 @@ def get_claim_verification_summary(claim_id: str):
             "critical_severity_count": data["critical_severity_count"],
             "recommendations": data["recommendations"],
             "processing_time_ms": data["processing_time_ms"],
+<<<<<<< HEAD
             "verdict": verdict_payload,
             "final_verdict": verdict_payload.get("final_verdict") if verdict_payload else claim.final_verdict,
         }), 200
@@ -2216,6 +2275,11 @@ def evaluate_claim_verdict(claim_id: str):
         }), 500
 
 
+=======
+        }), 200
+
+
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 @claims_bp.route("/claims/<claim_id>/status", methods=["GET"])
 def get_claim_task_status(claim_id: str):
     """Retrieves asynchronous processing status and stage progression for a claim."""
@@ -2290,6 +2354,7 @@ def retry_claim_task(claim_id: str):
         if not can_user_access_claim(claim, user_id, user_role):
             return jsonify({"success": False, "error": "Unauthorized" if not user_id else "Forbidden"}), 401 if not user_id else 403
 
+<<<<<<< HEAD
     task, is_new = queue_manager.enqueue_claim_task(
         claim_id=claim_id,
         user_id=user_id,
@@ -2319,5 +2384,13 @@ def retry_claim_task(claim_id: str):
         "claim_id": claim_id,
         "task_id": task_id_val,
         "status": task_status_val,
+=======
+    task, is_new = queue_manager.enqueue_claim_task(claim_id=claim_id, user_id=user_id, sync=False)
+    return jsonify({
+        "success": True,
+        "claim_id": claim_id,
+        "task_id": task.task_id if hasattr(task, "task_id") else task.get("task_id"),
+        "status": task.status.lower() if hasattr(task, "status") else "queued",
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         "message": "Task re-enqueued successfully",
     }), 202

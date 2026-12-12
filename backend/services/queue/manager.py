@@ -9,7 +9,10 @@ import concurrent.futures
 import json
 import logging
 import os
+<<<<<<< HEAD
 import threading
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 import time
 import uuid
 from datetime import datetime, timezone, timedelta
@@ -18,7 +21,11 @@ from typing import Any, Dict, Optional, Tuple
 
 from backend.config import Config
 from backend.database.db import get_db_session
+<<<<<<< HEAD
 from backend.database.models import ProcessingTask, Claim, Report
+=======
+from backend.database.models import ProcessingTask, Claim
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 from backend.services.tasks.claim_tasks import execute_claim_processing_pipeline
 from backend.utils.logger import setup_logger
 
@@ -129,7 +136,10 @@ class TaskManager:
         redis_url = getattr(Config, "REDIS_URL", "redis://localhost:6379/0")
         if redis_url:
             self.redis_broker = RedisTaskBroker(redis_url)
+<<<<<<< HEAD
         self._enqueue_lock = threading.RLock()
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
         self._initialized = True
 
@@ -145,6 +155,7 @@ class TaskManager:
         claim_id: str,
         user_id: Optional[int] = None,
         sync: bool = False,
+<<<<<<< HEAD
         invalidate_stale_state: bool = False,
     ) -> Tuple[ProcessingTask, bool]:
         """Enqueues or synchronously executes a claim processing job.
@@ -247,6 +258,75 @@ class TaskManager:
             if refreshed:
                 db.expunge(refreshed)
             return refreshed or new_task, True
+=======
+    ) -> Tuple[ProcessingTask, bool]:
+        """Enqueues or synchronously executes a claim processing job.
+
+        Returns:
+            (ProcessingTask, is_newly_enqueued)
+        """
+        # 1. Idempotency Check: Return existing active task if already processing
+        with get_db_session() as db:
+            existing_task = (
+                db.query(ProcessingTask)
+                .filter(
+                    ProcessingTask.claim_id == claim_id,
+                    ProcessingTask.status.in_(["QUEUED", "PROCESSING"]),
+                )
+                .order_by(ProcessingTask.created_at.desc())
+                .first()
+            )
+            if existing_task:
+                logger.info(f"Idempotent task match: Claim '{claim_id}' already has active task '{existing_task.task_id}'.")
+                db.expunge(existing_task)
+                return existing_task, False
+
+            # 2. Mint new task record
+            task_id = f"task-{uuid.uuid4().hex[:16]}"
+            new_task = ProcessingTask(
+                task_id=task_id,
+                claim_id=claim_id,
+                user_id=user_id,
+                task_type="CLAIM_PIPELINE",
+                status="QUEUED",
+                current_stage="INTAKE",
+                progress_percent=5,
+                retry_count=0,
+                max_retries=getattr(Config, "TASK_MAX_RETRIES", 3),
+                created_at=datetime.now(timezone.utc),
+                updated_at=datetime.now(timezone.utc),
+            )
+            db.add(new_task)
+            db.commit()
+            db.refresh(new_task)
+            db.expunge(new_task)
+
+        # 3. Synchronous execution if requested
+        if sync:
+            logger.info(f"Executing task '{task_id}' synchronously for claim '{claim_id}'.")
+            execute_claim_processing_pipeline(claim_id=claim_id, task_id=task_id, worker_id="synchronous_direct")
+            with get_db_session() as db:
+                refreshed = db.query(ProcessingTask).filter_by(task_id=task_id).first()
+                if refreshed:
+                    db.expunge(refreshed)
+                return refreshed or new_task, True
+
+        # 4. Asynchronous dispatching via active broker
+        active_broker = self.get_active_broker_name()
+        enqueued = False
+
+        if active_broker == "redis" and self.redis_broker:
+            enqueued = self.redis_broker.enqueue(task_id=task_id, claim_id=claim_id)
+            if enqueued:
+                logger.info(f"Task '{task_id}' enqueued to Redis for claim '{claim_id}'.")
+
+        # Fallback to threaded broker if Redis dispatching failed or not active
+        if not enqueued:
+            enqueued = self.threaded_broker.enqueue(task_id=task_id, claim_id=claim_id)
+            logger.info(f"Task '{task_id}' enqueued to ThreadedBroker for claim '{claim_id}'.")
+
+        return new_task, True
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
     def get_task_status(self, claim_id: str) -> Optional[Dict[str, Any]]:
         """Retrieves latest processing task state for a claim."""
@@ -287,6 +367,7 @@ class TaskManager:
             "task_counts": counts,
         }
 
+<<<<<<< HEAD
     def _dispatch_task(self, task_id: str, claim_id: str) -> Tuple[bool, Optional[str]]:
         """Dispatches an already-committed task through Redis first (when active), else ThreadedBroker."""
         active_broker = self.get_active_broker_name()
@@ -391,6 +472,41 @@ class TaskManager:
                         else "Recovered task failed to dispatch to any active worker queue."
                     )
                     self._mark_task_enqueue_failed(task_id=task_id, err_msg=err_msg)
+=======
+    def recover_stale_tasks(self, timeout_seconds: int = 300) -> int:
+        """Detects tasks stuck in PROCESSING past the timeout threshold and marks them FAILED or retries."""
+        now = datetime.now(timezone.utc)
+        cutoff = now - timedelta(seconds=timeout_seconds)
+        recovered = 0
+
+        with get_db_session() as db:
+            stale_tasks = (
+                db.query(ProcessingTask)
+                .filter(
+                    ProcessingTask.status == "PROCESSING",
+                    ProcessingTask.updated_at < cutoff,
+                )
+                .all()
+            )
+            for task in stale_tasks:
+                if task.retry_count < task.max_retries:
+                    task.retry_count += 1
+                    task.status = "QUEUED"
+                    task.current_stage = "INTAKE"
+                    task.error_message = f"Stale task auto-recovered on retry {task.retry_count}/{task.max_retries}"
+                    task.updated_at = now
+                    # Re-dispatch
+                    self.threaded_broker.enqueue(task.task_id, task.claim_id)
+                else:
+                    task.status = "FAILED"
+                    task.error_code = "TASK_TIMEOUT"
+                    task.error_message = f"Task exceeded processing timeout of {timeout_seconds}s without heartbeat."
+                    task.completed_at = now
+                    task.updated_at = now
+                recovered += 1
+            if recovered > 0:
+                db.commit()
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
         if recovered > 0:
             logger.info(f"Recovered {recovered} stale processing tasks.")

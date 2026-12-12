@@ -31,6 +31,10 @@ logger = setup_logger("claimsense.database")
 _engine: Optional[Engine] = None
 _SessionFactory: Optional[sessionmaker] = None
 _scoped_session: Optional[scoped_session] = None
+<<<<<<< HEAD
+_schema_initialized: bool = False
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
 
 @event.listens_for(Engine, "connect")
@@ -49,19 +53,167 @@ def set_sqlite_pragma(dbapi_connection, connection_record):
         cursor.close()
 
 
+<<<<<<< HEAD
+def is_database_initialized() -> bool:
+    """Returns True only when the database engine, session factory, and schema migrations are ready."""
+    return bool(_schema_initialized and _engine is not None and _SessionFactory is not None)
+
+
+def verify_database_schema(engine: Engine) -> None:
+    """Verify all required ORM tables exist without executing DDL statements."""
+    expected_tables = set(Base.metadata.tables.keys())
+    with engine.connect() as conn:
+        existing_tables = set(inspect(conn).get_table_names())
+    missing_tables = sorted(expected_tables - existing_tables)
+    if missing_tables:
+        raise RuntimeError(
+            f"Database schema is incomplete; missing required tables: {', '.join(missing_tables)}"
+        )
+
+
+@contextmanager
+def _atomic_migration_connection(engine: Engine):
+    """Yields a connection inside an atomic DDL transaction (BEGIN IMMEDIATE on SQLite)."""
+    if engine.dialect.name == "sqlite":
+        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
+            try:
+                yield conn
+                conn.exec_driver_sql("COMMIT")
+            except Exception:
+                try:
+                    conn.exec_driver_sql("ROLLBACK")
+                except Exception:
+                    pass
+                raise
+    else:
+        with engine.begin() as conn:
+            yield conn
+
+
+def init_database(db_uri: str, create_schema: bool = True) -> Engine:
+    """Initializes SQLAlchemy engine, session maker, and creates/verifies all tables."""
+    global _engine, _SessionFactory, _scoped_session, _schema_initialized
+
+    if _scoped_session is not None:
+        _scoped_session.remove()
+    if _engine is not None:
+        _engine.dispose()
+    _engine = None
+    _SessionFactory = None
+    _scoped_session = None
+    _schema_initialized = False
+=======
 def init_database(db_uri: str) -> Engine:
     """Initializes SQLAlchemy engine, session maker, and creates all tables."""
     global _engine, _SessionFactory, _scoped_session
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
     connect_args = {}
     if db_uri.startswith("sqlite"):
         connect_args["check_same_thread"] = False
 
+<<<<<<< HEAD
+    engine = create_engine(
+=======
     _engine = create_engine(
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         db_uri,
         connect_args=connect_args,
         echo=False,
     )
+<<<<<<< HEAD
+
+    try:
+        if create_schema:
+            with _atomic_migration_connection(engine) as conn:
+                Base.metadata.create_all(bind=conn)
+            _ensure_schema_migrations(engine)
+        else:
+            verify_database_schema(engine)
+    except Exception:
+        engine.dispose()
+        raise
+
+    _engine = engine
+    _SessionFactory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    _scoped_session = scoped_session(_SessionFactory)
+    _schema_initialized = True
+    logger.info(f"Initialized database schema with URI: {db_uri} (create_schema={create_schema})")
+    return engine
+
+
+def _ensure_schema_migrations(engine: Engine) -> None:
+    """Apply compatibility migrations atomically for existing SQLite databases."""
+    try:
+        with _atomic_migration_connection(engine) as conn:
+            inspector = inspect(conn)
+            table_names = set(inspector.get_table_names())
+
+            if "claims" in table_names:
+                claim_columns = {col["name"] for col in inspector.get_columns("claims")}
+                claims_migrations = {
+                    "incident_location": "VARCHAR(256)",
+                    "final_verdict": "VARCHAR(32)",
+                    "decision_reason": "TEXT",
+                    "fraud_risk_level": "VARCHAR(32)",
+                    "decision_timestamp": "DATETIME",
+                    "verdict_details": "TEXT",
+                }
+                for col_name, ddl in claims_migrations.items():
+                    if col_name not in claim_columns:
+                        conn.execute(text(f"ALTER TABLE claims ADD COLUMN {col_name} {ddl}"))
+
+            if "extracted_information" in table_names:
+                columns = {column["name"] for column in inspector.get_columns("extracted_information")}
+                migrations = {
+                    "field_status": "VARCHAR(32)",
+                    "source_filename": "VARCHAR(255)",
+                    "page_number": "INTEGER",
+                    "extraction_method": "VARCHAR(64)",
+                    "supporting_text": "TEXT",
+                    "confidence_score": "FLOAT",
+                    "error_message": "TEXT",
+                    "evaluation_metadata": "TEXT",
+                }
+                for name, ddl in migrations.items():
+                    if name not in columns:
+                        conn.execute(text(f"ALTER TABLE extracted_information ADD COLUMN {name} {ddl}"))
+
+            if "vehicle_damage_analyses" in table_names:
+                v_cols = {col["name"] for col in inspector.get_columns("vehicle_damage_analyses")}
+                v_migrations = {
+                    "image_hash": "VARCHAR(64)",
+                    "image_path": "VARCHAR(512)",
+                    "original_image_path": "VARCHAR(512) DEFAULT ''",
+                    "annotated_image_path": "VARCHAR(512)",
+                    "model_name": "VARCHAR(64) DEFAULT 'YOLOv8n-CarDD'",
+                    "model_version": "VARCHAR(32) DEFAULT 'v1.0'",
+                    "detection_method": "VARCHAR(64) DEFAULT 'YOLOv8'",
+                    "model_available": "BOOLEAN DEFAULT 1",
+                    "opencv_observations": "TEXT",
+                    "total_detections": "INTEGER DEFAULT 0",
+                    "total_damages_detected": "INTEGER DEFAULT 0",
+                    "damage_categories": "TEXT",
+                    "detected_categories": "TEXT",
+                    "highest_confidence": "FLOAT DEFAULT 0.0",
+                    "max_confidence": "FLOAT DEFAULT 0.0",
+                    "average_confidence": "FLOAT DEFAULT 0.0",
+                    "analysis_status": "VARCHAR(32) DEFAULT 'completed'",
+                    "processing_time_ms": "FLOAT DEFAULT 0.0",
+                    "inference_time_ms": "FLOAT DEFAULT 0.0",
+                    "device": "VARCHAR(32) DEFAULT 'cpu'",
+                }
+                for col_name, ddl in v_migrations.items():
+                    if col_name not in v_cols:
+                        conn.execute(text(f"ALTER TABLE vehicle_damage_analyses ADD COLUMN {col_name} {ddl}"))
+
+            if "claim_verification_runs" in table_names:
+                cvr_cols = {col["name"] for col in inspector.get_columns("claim_verification_runs")}
+                if "evaluated_rules_count" in cvr_cols:
+                    # Table has legacy schema with NOT NULL constraints on legacy columns.
+                    # Recreate table cleanly with modern schema and copy over historical rows.
+=======
     _SessionFactory = sessionmaker(autocommit=False, autoflush=False, bind=_engine)
     _scoped_session = scoped_session(_SessionFactory)
 
@@ -80,18 +232,9 @@ def _ensure_schema_migrations(engine: Engine) -> None:
 
         if "claims" in table_names:
             claim_columns = {col["name"] for col in inspector.get_columns("claims")}
-            claims_migrations = {
-                "incident_location": "VARCHAR(256)",
-                "final_verdict": "VARCHAR(32)",
-                "decision_reason": "TEXT",
-                "fraud_risk_level": "VARCHAR(32)",
-                "decision_timestamp": "DATETIME",
-                "verdict_details": "TEXT",
-            }
-            for col_name, ddl in claims_migrations.items():
-                if col_name not in claim_columns:
-                    with engine.begin() as conn:
-                        conn.execute(text(f"ALTER TABLE claims ADD COLUMN {col_name} {ddl}"))
+            if "incident_location" not in claim_columns:
+                with engine.begin() as conn:
+                    conn.execute(text("ALTER TABLE claims ADD COLUMN incident_location VARCHAR(256)"))
 
         if "extracted_information" in table_names:
             columns = {column["name"] for column in inspector.get_columns("extracted_information")}
@@ -145,6 +288,7 @@ def _ensure_schema_migrations(engine: Engine) -> None:
                 # Table has legacy schema with NOT NULL constraints on legacy columns.
                 # Recreate table cleanly with modern schema and copy over historical rows.
                 with engine.begin() as conn:
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
                     conn.execute(text("""
                         CREATE TABLE IF NOT EXISTS claim_verification_runs_migrated (
                             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -198,6 +342,67 @@ def _ensure_schema_migrations(engine: Engine) -> None:
                     conn.execute(text("ALTER TABLE claim_verification_runs_migrated RENAME TO claim_verification_runs"))
                     conn.execute(text("CREATE INDEX IF NOT EXISTS ix_claim_verification_runs_claim_id ON claim_verification_runs (claim_id)"))
                     conn.execute(text("CREATE INDEX IF NOT EXISTS ix_claim_verification_runs_run_id ON claim_verification_runs (run_id)"))
+<<<<<<< HEAD
+                else:
+                    cvr_migrations = {
+                        "run_id": "VARCHAR(64)",
+                        "total_comparisons": "INTEGER DEFAULT 0",
+                        "matched_comparisons": "INTEGER DEFAULT 0",
+                        "mismatched_comparisons": "INTEGER DEFAULT 0",
+                        "missing_evidence_count": "INTEGER DEFAULT 0",
+                        "inconclusive_count": "INTEGER DEFAULT 0",
+                        "critical_severity_count": "INTEGER DEFAULT 0",
+                        "summary": "TEXT",
+                        "recommendations": "TEXT",
+                        "processing_status": "VARCHAR(32) DEFAULT 'completed'",
+                        "processing_time_ms": "FLOAT",
+                        "updated_at": "DATETIME",
+                    }
+                    for col_name, ddl in cvr_migrations.items():
+                        if col_name not in cvr_cols:
+                            conn.execute(text(f"ALTER TABLE claim_verification_runs ADD COLUMN {col_name} {ddl}"))
+
+            if "reports" in table_names:
+                reports_cols = {col["name"] for col in inspector.get_columns("reports")}
+                reports_migrations = {
+                    "report_type": "VARCHAR(32) DEFAULT 'VERIFICATION_AUDIT'",
+                    "file_hash": "VARCHAR(64)",
+                    "file_size_bytes": "INTEGER",
+                    "generated_by": "INTEGER REFERENCES users(id)",
+                    "status": "VARCHAR(32) DEFAULT 'ACTIVE'",
+                }
+                for col_name, ddl in reports_migrations.items():
+                    if col_name not in reports_cols:
+                        conn.execute(text(f"ALTER TABLE reports ADD COLUMN {col_name} {ddl}"))
+
+            if "processing_tasks" not in table_names:
+                ProcessingTask.__table__.create(bind=conn, checkfirst=True)
+                logger.info("Created 'processing_tasks' table via schema migration.")
+            else:
+                pt_cols = {col["name"] for col in inspector.get_columns("processing_tasks")}
+                pt_migrations = {
+                    "user_id": "INTEGER REFERENCES users(id)",
+                    "task_type": "VARCHAR(64) DEFAULT 'CLAIM_PIPELINE'",
+                    "current_stage": "VARCHAR(64) DEFAULT 'INTAKE'",
+                    "progress_percent": "INTEGER DEFAULT 0",
+                    "retry_count": "INTEGER DEFAULT 0",
+                    "max_retries": "INTEGER DEFAULT 3",
+                    "error_code": "VARCHAR(64)",
+                    "error_message": "TEXT",
+                    "result_metadata": "TEXT",
+                    "worker_id": "VARCHAR(64)",
+                    "started_at": "DATETIME",
+                    "completed_at": "DATETIME",
+                    "updated_at": "DATETIME",
+                }
+                for col_name, ddl in pt_migrations.items():
+                    if col_name not in pt_cols:
+                        conn.execute(text(f"ALTER TABLE processing_tasks ADD COLUMN {col_name} {ddl}"))
+
+    except Exception as exc:
+        logger.exception("Schema migration failed; database initialization cannot continue.")
+        raise RuntimeError("Database schema migration failed.") from exc
+=======
             else:
                 cvr_migrations = {
                     "run_id": "VARCHAR(64)",
@@ -259,6 +464,7 @@ def _ensure_schema_migrations(engine: Engine) -> None:
 
     except Exception as exc:
         logger.warning(f"Schema migration check skipped or failed: {exc}")
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
 
 def get_engine() -> Engine:
@@ -271,7 +477,12 @@ def get_engine() -> Engine:
 
 def close_engine():
     """Disposes engine and closes active connections, releasing file locks."""
+<<<<<<< HEAD
+    global _engine, _SessionFactory, _scoped_session, _schema_initialized
+    _schema_initialized = False
+=======
     global _engine, _SessionFactory, _scoped_session
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     if _scoped_session is not None:
         try:
             _scoped_session.remove()
@@ -282,6 +493,12 @@ def close_engine():
             _engine.dispose()
         except Exception:
             pass
+<<<<<<< HEAD
+    _scoped_session = None
+    _SessionFactory = None
+    _engine = None
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
 
 @contextmanager

@@ -13,7 +13,10 @@ function initClaimSenseApp() {
     let activeSection = "submit";
     let mySubmissionsData = [];
     let csrfToken = null;
+<<<<<<< HEAD
     let currentLang = localStorage.getItem("claimsense_lang") || "en";
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
     // -------------------------------------------------------------
     // Helper: HTML Entity Escaping (Prevent Stored & Reflected XSS)
@@ -220,6 +223,7 @@ function initClaimSenseApp() {
 
     async function checkBackendHealth() {
         if (statusIndicator) statusIndicator.className = "status-indicator";
+<<<<<<< HEAD
         if (statusBadge) statusBadge.textContent = currentLang === "hi" ? "सर्वर जांचा जा रहा है..." : "Checking backend...";
 
         const res = await safeFetchJson("/api/health/live");
@@ -229,6 +233,17 @@ function initClaimSenseApp() {
         } else {
             if (statusIndicator) statusIndicator.className = "status-indicator error";
             if (statusBadge) statusBadge.textContent = currentLang === "hi" ? "बैकएंड डिस्कनेक्टेड" : "Backend Disconnected";
+=======
+        if (statusBadge) statusBadge.textContent = (typeof currentLang !== "undefined" && currentLang === "hi") ? "सर्वर जांचा जा रहा है..." : "Checking backend...";
+
+        const res = await safeFetchJson("/api/health");
+        if (res.ok && res.data) {
+            if (statusIndicator) statusIndicator.className = "status-indicator connected";
+            if (statusBadge) statusBadge.textContent = (typeof currentLang !== "undefined" && currentLang === "hi") ? "बैकएंड कनेक्टेड" : "Backend Connected";
+        } else {
+            if (statusIndicator) statusIndicator.className = "status-indicator error";
+            if (statusBadge) statusBadge.textContent = (typeof currentLang !== "undefined" && currentLang === "hi") ? "बैकएंड डिस्कनेक्टेड" : "Backend Disconnected";
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         }
     }
     checkBackendHealth();
@@ -671,7 +686,11 @@ function initClaimSenseApp() {
     // -------------------------------------------------------------
     // 4b. Multilingual Support (English & Hindi Translations)
     // -------------------------------------------------------------
+<<<<<<< HEAD
     // currentLang is initialized at the top of initClaimSenseApp() to avoid TDZ errors.
+=======
+    let currentLang = localStorage.getItem("claimsense_lang") || "en";
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
     function t(key, fallback = "") {
         const tr = window.CLAIM_TRANSLATIONS || window.CLAIMSENSE_TRANSLATIONS || {};
@@ -2149,6 +2168,7 @@ function initClaimSenseApp() {
                 <span class="meta-val">${claim.incident_location ? escapeHtml(claim.incident_location) : '<span style="color: var(--text-muted); font-weight: normal;">Not specified</span>'}</span>
             </div>`;
 
+<<<<<<< HEAD
         const rawVerdictCode = (claim.final_verdict || (claim.verdict && claim.verdict.final_verdict) || "").toUpperCase();
         let cardVerdictBadge = "";
         if (rawVerdictCode === "ACCEPTED") {
@@ -2159,6 +2179,8 @@ function initClaimSenseApp() {
             cardVerdictBadge = `<span class="verdict-badge verdict-badge-manual-review" title="Final Claim Verdict">MANUAL REVIEW</span>`;
         }
 
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         return `
             <div class="claim-result-card" data-claim-id="${escapeHtml(claim.claim_id)}">
                 <div class="result-card-header">
@@ -2168,6 +2190,7 @@ function initClaimSenseApp() {
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                         </button>
                     </div>
+<<<<<<< HEAD
                     <div class="result-card-badges">
                         ${cardVerdictBadge}
                         <span class="status-pill status-ready">
@@ -2175,6 +2198,12 @@ function initClaimSenseApp() {
                             ${escapeHtml(claim.status || "SUBMITTED")}
                         </span>
                     </div>
+=======
+                    <span class="status-pill status-ready">
+                        <span class="status-dot"></span>
+                        ${escapeHtml(claim.status || "SUBMITTED")}
+                    </span>
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
                 </div>
                 <div class="result-details-grid">
                     <div class="meta-item">
@@ -2615,7 +2644,11 @@ function initClaimSenseApp() {
         const btnReceipt = document.getElementById("btn-modal-receipt");
         const btnReport = document.getElementById("btn-modal-report");
         if (btnReceipt) btnReceipt.href = `/api/claims/${claimId}/receipt`;
+<<<<<<< HEAD
         if (btnReport) btnReport.href = `/api/claims/${claimId}/document-report?t=${Date.now()}`;
+=======
+        if (btnReport) btnReport.href = `/api/claims/${claimId}/document-report`;
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
         const extractedSection = document.getElementById("modal-extracted-section");
         const extractedRows = document.getElementById("modal-extracted-rows");
@@ -2686,6 +2719,7 @@ function initClaimSenseApp() {
             const modelBenchmarkSubtitle = document.getElementById("model-benchmark-subtitle");
 
             if (modelBenchmarkSubtitle) {
+<<<<<<< HEAD
                 modelBenchmarkSubtitle.innerHTML = "Model: <b>YOLOv8s-CarDD</b> (EXP-04) &bull; Static Test Benchmark: <b>CarDD-4000</b> (374 test images) &bull; Precision: <b>80.6%</b> &bull; Recall: <b>65.5%</b> &bull; mAP@50: <b>71.4%</b> &bull; mAP@50-95: <b>56.3%</b>";
                 try {
                     const vsRes = await fetch("/api/vision/status");
@@ -2706,6 +2740,9 @@ function initClaimSenseApp() {
                 } catch {
                     // Keep verified EXP-04 static benchmark subtitle on transient network error
                 }
+=======
+                modelBenchmarkSubtitle.innerHTML = "Model: <b>YOLOv8n-CarDD</b> (v1.0) &bull; Dataset: <b>CarDD-300</b> &bull; Precision: <b>31.4%</b> &bull; Recall: <b>34.6%</b> &bull; mAP@50: <b>19.3%</b> &bull; mAP@50-95: <b>12.2%</b>";
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
             }
 
             function getPillClass(cat) {
@@ -2775,8 +2812,12 @@ function initClaimSenseApp() {
 
                     if (damageStatusBanner) {
                         damageStatusBanner.className = "damage-banner success mt-2";
+<<<<<<< HEAD
                         const activeModelLabel = analysis.model_name || "YOLOv8s-CarDD";
                         damageStatusBanner.textContent = `✓ AI Damage Analysis completed: ${count} damage regions localized with ${activeModelLabel} (Peak: ${peak.toFixed(1)}%).`;
+=======
+                        damageStatusBanner.textContent = `✓ AI Damage Analysis completed: ${count} damage regions localized with YOLOv8n-CarDD (Peak: ${peak.toFixed(1)}%).`;
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
                         damageStatusBanner.style.display = "block";
                     }
                 } else {
@@ -2919,7 +2960,11 @@ function initClaimSenseApp() {
                     if (btnDamageText) btnDamageText.textContent = "Analyzing Damage...";
                     if (damageStatusBanner) {
                         damageStatusBanner.className = "damage-banner info mt-2";
+<<<<<<< HEAD
                         damageStatusBanner.textContent = "Running YOLOv8 CarDD computer vision inference...";
+=======
+                        damageStatusBanner.textContent = "Running YOLOv8n-CarDD computer vision inference...";
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
                         damageStatusBanner.style.display = "block";
                     }
 
@@ -3220,6 +3265,7 @@ function initClaimSenseApp() {
             }
 
             // =========================================================
+<<<<<<< HEAD
             // FINAL CLAIM VERDICT / DECISION ENGINE PANEL
             // =========================================================
             const finalVerdictPanel = document.getElementById("final-verdict-panel");
@@ -3403,6 +3449,8 @@ function initClaimSenseApp() {
             }
 
             // =========================================================
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
             // PHASE 7: Cross-Source Verification Logic
             // =========================================================
             const btnRunVerification = document.getElementById("btn-run-verification");
@@ -3418,9 +3466,12 @@ function initClaimSenseApp() {
             const verifRecommendationsList = document.getElementById("verif-recommendations-list");
 
             function displayVerificationResults(verif) {
+<<<<<<< HEAD
                 if (verif && verif.final_verdict) {
                     renderFinalVerdict(verif.final_verdict);
                 }
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
                 if (!verif || (verif.total_comparisons === undefined && !verif.findings)) {
                     if (verifPendingBanner) {
                         verifPendingBanner.className = "damage-banner banner-info mt-2";
@@ -3589,9 +3640,12 @@ function initClaimSenseApp() {
                             throw errObj;
                         }
                         displayVerificationResults(vData.verification);
+<<<<<<< HEAD
                         renderFinalVerdict(vData.verdict || (vData.verification && vData.verification.final_verdict) || null);
                         if (btnReport) btnReport.href = `/api/claims/${claimId}/document-report?t=${Date.now()}`;
                         if (typeof loadMyClaims === "function") loadMyClaims();
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
                     } catch (err) {
                         if (verifPendingBanner) {
                             verifPendingBanner.className = "damage-banner banner-danger mt-2";
@@ -3606,6 +3660,7 @@ function initClaimSenseApp() {
                 };
             }
 
+<<<<<<< HEAD
             // Initial load of verification & final verdict data
             let resolvedVerdict = claim.verdict || null;
             renderFinalVerdict(resolvedVerdict);
@@ -3631,11 +3686,17 @@ function initClaimSenseApp() {
                         }
                     } catch {}
                 }
+=======
+            // Initial load of verification data
+            if (claim.verification) {
+                displayVerificationResults(claim.verification);
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
             } else {
                 try {
                     const vGet = await fetch(`/api/claims/${claimId}/verification`);
                     if (vGet.ok) {
                         const vJson = await vGet.json();
+<<<<<<< HEAD
                         const fetchedVerdict = vJson.verdict || (vJson.verification && vJson.verification.final_verdict) || null;
                         if (fetchedVerdict) {
                             resolvedVerdict = fetchedVerdict;
@@ -3658,6 +3719,10 @@ function initClaimSenseApp() {
                                     if (fvJson.verdict) renderFinalVerdict(fvJson.verdict);
                                 }
                             }
+=======
+                        if (vJson.verified && vJson.verification) {
+                            displayVerificationResults(vJson.verification);
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
                         } else {
                             displayVerificationResults(null);
                         }

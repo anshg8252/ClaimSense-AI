@@ -14,7 +14,10 @@ except (ImportError, Exception):
     YOLO = None
     ULTRALYTICS_AVAILABLE = False
 
+<<<<<<< HEAD
 from backend.config import Config
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 from backend.services.vision.preprocessing import (
     load_and_preprocess_image,
     assess_image_quality,
@@ -89,6 +92,7 @@ class VehicleDamageDetector:
 
     _instance: Optional["VehicleDamageDetector"] = None
 
+<<<<<<< HEAD
     def __init__(
         self,
         model_path: Optional[Union[str, Path]] = None,
@@ -104,6 +108,13 @@ class VehicleDamageDetector:
         self.model = None
         self.model_loaded = False
         self.model_architecture = "OpenCV-Fallback"
+=======
+    def __init__(self, model_path: Optional[Union[str, Path]] = None):
+        self.model_path = self._resolve_model_path(model_path)
+        self.device = "cpu"
+        self.model = None
+        self.model_loaded = False
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
         if ULTRALYTICS_AVAILABLE and YOLO is not None and self.model_path and self.model_path.exists():
             try:
@@ -111,6 +122,7 @@ class VehicleDamageDetector:
                 self.model = YOLO(str(self.model_path))
                 # Validate model classes match expected CarDD categories
                 names = getattr(self.model, "names", {})
+<<<<<<< HEAD
                 normalized_names = (
                     {int(k): str(v) for k, v in names.items()}
                     if isinstance(names, dict)
@@ -128,6 +140,16 @@ class VehicleDamageDetector:
                     logger.warning(
                         f"Model class mismatch (got {normalized_names}, expected {CARDD_CLASS_NAMES}). Reverting to fallback."
                     )
+=======
+                if isinstance(names, (list, dict)) and len(names) == 6:
+                    self.model_name = "YOLOv8n-CarDD"
+                    self.model_version = "v1.0"
+                    self.detection_method = "yolov8_cardd"
+                    self.model_loaded = True
+                    logger.info("YOLOv8 model checkpoint verified with 6 CarDD categories.")
+                else:
+                    logger.warning(f"Model class mismatch ({len(names)} classes). Reverting to fallback.")
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
                     self.model = _OpenCVFallbackModelWrapper()
                     self.model_name = "OpenCV-Vision-Fallback"
                     self.model_version = "cv2-fallback-v1.0"
@@ -182,6 +204,7 @@ class VehicleDamageDetector:
         return cls._instance
 
     @staticmethod
+<<<<<<< HEAD
     def _infer_model_identity(model_obj: Any, model_path: Optional[Path]) -> Tuple[str, str]:
         """Infers the exact YOLOv8 variant ('YOLOv8s-CarDD', 'YOLOv8n-CarDD', etc.) from loaded checkpoint."""
         hints: List[str] = []
@@ -244,6 +267,18 @@ class VehicleDamageDetector:
         candidates.extend([
             base_dir / "models" / "cardd4000" / "yolov8s_best.pt",
             base_dir / "models" / "cardd4000" / "yolov8n_best.pt",
+=======
+    def _resolve_model_path(candidate_path: Optional[Union[str, Path]] = None) -> Optional[Path]:
+        """Finds the trained CarDD weights checkpoint, checking standard project locations."""
+        if candidate_path:
+            p = Path(candidate_path)
+            if p.exists():
+                return p
+
+        # Search candidates in repository
+        base_dir = Path(__file__).resolve().parents[3]
+        candidates = [
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
             base_dir / "models" / "phase5" / "best.pt",
             base_dir / "models" / "vehicle_damage" / "best.pt",
             base_dir / "models" / "runs" / "cardd_damage" / "weights" / "best.pt",
@@ -252,6 +287,7 @@ class VehicleDamageDetector:
             base_dir / "models" / "phase5" / "last.pt",
             base_dir / "models" / "vehicle_damage" / "last.pt",
             base_dir / "yolov8n.pt",
+<<<<<<< HEAD
         ])
         for candidate in candidates:
             if candidate.exists():
@@ -329,14 +365,30 @@ class VehicleDamageDetector:
         self,
         image_input: Union[str, Path, bytes, Image.Image],
         conf_threshold: Union[float, int, Dict[Union[int, str], float]] = 0.15,
+=======
+        ]
+        for candidate in candidates:
+            if candidate.exists():
+                return candidate
+
+        return None
+
+    def detect_damage(
+        self,
+        image_input: Union[str, Path, bytes, Image.Image],
+        conf_threshold: float = 0.15,
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         iou_threshold: float = 0.45,
         force_opencv_fallback: bool = False,
     ) -> Dict[str, Any]:
         """Runs damage detection on the given image.
 
+<<<<<<< HEAD
         Supports backward-compatible scalar confidence thresholds (default 0.15 for EXP-04)
         and opt-in Phase 9.20 per-class confidence threshold dictionaries.
 
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         If YOLO model is loaded and force_opencv_fallback is False, executes YOLO inference.
         Otherwise executes graceful OpenCV structural/contour analysis without fabricating damage classes.
         """
@@ -346,6 +398,7 @@ class VehicleDamageDetector:
 
         start_time = time.perf_counter()
 
+<<<<<<< HEAD
         # Resolve threshold mode (scalar 0.15 by default; opt-in per-class dict preserved for Phase 9.20)
         base_predict_conf, effective_thresholds, is_per_class = self._resolve_conf_thresholds(conf_threshold)
         named_effective_thresholds = {
@@ -353,6 +406,8 @@ class VehicleDamageDetector:
             for cid, thresh in effective_thresholds.items()
         }
 
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         # Quality assessment (always executed)
         quality_assessment = assess_image_quality(np_img)
 
@@ -360,7 +415,11 @@ class VehicleDamageDetector:
         if self.model_loaded and not force_opencv_fallback and self.model is not None and hasattr(self.model, "predict"):
             results = self.model.predict(
                 source=pil_img,
+<<<<<<< HEAD
                 conf=base_predict_conf,
+=======
+                conf=conf_threshold,
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
                 iou=iou_threshold,
                 device=self.device,
                 verbose=False,
@@ -385,6 +444,7 @@ class VehicleDamageDetector:
                     for idx, box in enumerate(boxes, start=1):
                         cls_id = int(box.cls[0].item())
                         conf = float(box.conf[0].item())
+<<<<<<< HEAD
 
                         if is_per_class:
                             required_threshold = effective_thresholds.get(cls_id, 0.15)
@@ -393,6 +453,9 @@ class VehicleDamageDetector:
 
                         raw_xyxy = box.xyxy[0].tolist() if hasattr(box.xyxy[0], "tolist") else box.xyxy[0]
                         xyxy = [float(v) for v in raw_xyxy]
+=======
+                        xyxy = [float(v) for v in box.xyxy[0].tolist()]
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
                         # Clamp coordinates to image boundaries
                         x1 = max(0.0, min(float(img_w), xyxy[0]))
@@ -431,14 +494,20 @@ class VehicleDamageDetector:
 
             return {
                 "model_name": self.model_name,
+<<<<<<< HEAD
                 "model_architecture": self.model_architecture,
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
                 "model_version": self.model_version,
                 "model_available": True,
                 "detection_method": "yolov8_cardd",
                 "device": self.device,
                 "image_dimensions": {"width": img_w, "height": img_h},
                 "conf_threshold": conf_threshold,
+<<<<<<< HEAD
                 "effective_thresholds": named_effective_thresholds,
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
                 "total_detections": len(detections),
                 "damage_categories": distinct_categories,
                 "highest_confidence": round(highest_conf, 4),
@@ -494,14 +563,20 @@ class VehicleDamageDetector:
 
         return {
             "model_name": "OpenCV-Vision-Fallback",
+<<<<<<< HEAD
             "model_architecture": self.model_architecture,
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
             "model_version": "cv2-fallback-v1.0",
             "model_available": False,
             "detection_method": "opencv_traditional_cv",
             "device": "cpu",
             "image_dimensions": {"width": img_w, "height": img_h},
             "conf_threshold": conf_threshold,
+<<<<<<< HEAD
             "effective_thresholds": named_effective_thresholds,
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
             "total_detections": 0,  # CRITICAL: 0 semantic damage detections
             "damage_categories": [],  # CRITICAL: no semantic categories fabricated
             "highest_confidence": 0.0,

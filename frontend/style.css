@@ -5383,6 +5383,7 @@ button.btn-sidebar-collapse:hover,
         min-width: unset;
     }
 }
+<<<<<<< HEAD
 
 
 /* ==========================================================================
@@ -5648,3 +5649,5 @@ button.btn-sidebar-collapse:hover,
     font-size: 0.72rem;
     color: var(--text-muted);
 }
+=======
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89

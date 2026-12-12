@@ -27,6 +27,7 @@ from tests.fixtures import get_sample_vehicle_image_path
 
 from backend.app import create_app
 from backend.config import Config
+import backend.database.db as database
 from backend.database.db import _ensure_schema_migrations, get_db_session
 from backend.database.models import (
     Claim,
@@ -482,6 +483,23 @@ def test_additive_database_migration_preserves_legacy_claims(tmp_path, monkeypat
     conn.close()
     assert row == ("CLM-20261101-LEG1", None)
     engine.dispose()
+
+
+def test_database_initialization_fails_closed_on_schema_migration_error(tmp_path, monkeypatch):
+    """Failed migrations must not leave a database engine available as initialized."""
+    def fail_inspection(_engine):
+        raise RuntimeError("simulated schema migration failure")
+
+    monkeypatch.setattr(database, "inspect", fail_inspection)
+
+    with pytest.raises(RuntimeError, match="Database schema migration failed"):
+        database.init_database(f"sqlite:///{(tmp_path / 'migration_failure.db').as_posix()}")
+
+    with pytest.raises(RuntimeError, match="Database engine has not been initialized"):
+        database.get_engine()
+    with pytest.raises(RuntimeError, match="Database session factory has not been initialized"):
+        with database.get_db_session():
+            pass
 
 
 # ---------------------------------------------------------------------------

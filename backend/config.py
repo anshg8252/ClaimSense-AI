@@ -32,7 +32,11 @@ class Config:
     BACKEND_DIR = BASE_DIR / "backend"
     FRONTEND_DIR = BASE_DIR / "frontend"
     UPLOAD_FOLDER = BASE_DIR / os.getenv("UPLOAD_FOLDER", "uploads")
+<<<<<<< HEAD
     REPORTS_FOLDER = BASE_DIR / os.getenv("REPORTS_FOLDER", "reports")
+=======
+    REPORTS_FOLDER = BASE_DIR / "reports"
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     DATA_FOLDER = BASE_DIR / "data"
 
     # Environment & Debug settings
@@ -85,7 +89,16 @@ class Config:
     # Session & Cookie Security
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
+<<<<<<< HEAD
+    _raw_cookie_secure = os.getenv("SESSION_COOKIE_SECURE", "").strip().lower()
+    SESSION_COOKIE_SECURE = (
+        _raw_cookie_secure in ("true", "1", "yes")
+        if _raw_cookie_secure
+        else IS_PRODUCTION  # Enforce HTTPS-only cookie transmission in production by default
+    )
+=======
     SESSION_COOKIE_SECURE = IS_PRODUCTION  # Enforce HTTPS-only cookie transmission in production
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
     # CSRF Security
     WTF_CSRF_ENABLED = True
@@ -110,6 +123,7 @@ class Config:
     LLM_PROVIDER = os.getenv("LLM_PROVIDER", "mock")
     LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 
+<<<<<<< HEAD
     # Phase 5 / Vehicle Damage Detection Model Configuration
     DAMAGE_MODEL_PATH = os.getenv("DAMAGE_MODEL_PATH", "models/cardd4000/yolov8s_best.pt").strip()
     DAMAGE_MODEL_DEVICE = os.getenv("DAMAGE_MODEL_DEVICE", "cpu").strip() or "cpu"
@@ -121,6 +135,12 @@ class Config:
     REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0").strip()
     ASYNC_PROCESSING_ENABLED = os.getenv("ASYNC_PROCESSING_ENABLED", "false").strip().lower() in ("true", "1", "yes")
     QUEUE_BROKER_TYPE = os.getenv("QUEUE_BROKER_TYPE", "auto").strip().lower()  # auto, redis, threaded (single-process prototype)
+=======
+    # Phase 12: Asynchronous Task Queue & Worker Configuration
+    REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0").strip()
+    ASYNC_PROCESSING_ENABLED = os.getenv("ASYNC_PROCESSING_ENABLED", "false").strip().lower() in ("true", "1", "yes")
+    QUEUE_BROKER_TYPE = os.getenv("QUEUE_BROKER_TYPE", "auto").strip().lower()  # auto, redis, threaded
+>>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     try:
         TASK_MAX_RETRIES = int(os.getenv("TASK_MAX_RETRIES", "3"))
     except (ValueError, TypeError):
