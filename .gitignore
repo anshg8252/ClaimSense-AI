@@ -40,6 +40,7 @@ reports/cardd4000/*
 !reports/phase5/
 reports/phase5/*
 !reports/phase5/evaluation_results.json
+!reports/phase5/evaluation_metrics.csv
 
 # ==========================================
 # MODEL WEIGHTS & CHECKPOINTS
@@ -58,6 +59,7 @@ models/cardd4000/*
 !models/phase5/
 models/phase5/*
 !models/phase5/best.pt
+!models/phase5/dataset.yaml
 runs/**/weights/
 
 # ==========================================

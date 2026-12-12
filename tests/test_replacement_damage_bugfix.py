@@ -29,6 +29,7 @@ from backend.app import create_app
 from backend.config import Config
 from backend.database.db import get_db_session, close_engine
 from backend.database.models import Claim, ClaimImage, VehicleDamageAnalysis, User
+from tests.fixtures import get_sample_vehicle_image_path, has_real_cardd_sample_image
 
 
 class VehicleDamageBugfixTestSuite(unittest.TestCase):
@@ -37,8 +38,7 @@ class VehicleDamageBugfixTestSuite(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.repo_root = Path(__file__).resolve().parents[1]
-        cls.cardd_img = cls.repo_root / "datasets" / "CarDD_300" / "test" / "images" / "000023.jpg"
-        assert cls.cardd_img.exists(), f"CarDD test image missing at {cls.cardd_img}"
+        cls.cardd_img = get_sample_vehicle_image_path(cls.repo_root)
 
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -283,6 +283,11 @@ class VehicleDamageBugfixTestSuite(unittest.TestCase):
     # Test Case 9: Successful Damage Detection on Replacement Image (200, detections)
     # -------------------------------------------------------------
     def test_tc9_successful_damage_detection_on_replacement_image(self):
+        if not has_real_cardd_sample_image(self.repo_root):
+            self.skipTest(
+                "External dataset datasets/CarDD_300/test/images/000023.jpg is unavailable "
+                "(excluded from Git); YOLOv8s-CarDD requires realistic damage photography for positive detections."
+            )
         synth = self._make_synthetic_image("synth_for_damage.jpg")
         cid = self._create_claim_with_image(synth)
 

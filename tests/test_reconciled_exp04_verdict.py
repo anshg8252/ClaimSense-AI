@@ -23,6 +23,8 @@ import pytest
 from PIL import Image
 from sqlalchemy import create_engine, inspect
 
+from tests.fixtures import get_sample_vehicle_image_path
+
 from backend.app import create_app
 from backend.config import Config
 from backend.database.db import _ensure_schema_migrations, get_db_session
@@ -689,7 +691,7 @@ def test_f01_replace_image_and_retry_task_invalidate_stale_verdict_and_reports(r
     _login(client, owner_id)
 
     repo_root = Path(__file__).resolve().parent.parent
-    real_img_bytes = (repo_root / "datasets" / "CarDD_300" / "test" / "images" / "000023.jpg").read_bytes()
+    real_img_bytes = get_sample_vehicle_image_path(repo_root).read_bytes()
 
     rep_res = client.post(
         f"/api/claims/{claim_id}/replace-image",
@@ -763,7 +765,7 @@ def test_f02_freeze_report_separates_upload_root_and_reports_root(reconciled_app
     reports_dir = Config.REPORTS_FOLDER
 
     repo_root = Path(__file__).resolve().parent.parent
-    real_img_src = repo_root / "datasets" / "CarDD_300" / "test" / "images" / "000023.jpg"
+    real_img_src = get_sample_vehicle_image_path(repo_root)
     claim_img_dir = upload_dir / claim_id / "images"
     claim_img_dir.mkdir(parents=True, exist_ok=True)
     img_dest = claim_img_dir / "front_real.jpg"

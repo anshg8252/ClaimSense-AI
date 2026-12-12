@@ -768,3 +768,15 @@ This software and its accompanying documentation are developed as a **Final-Year
 * **Academic Use:** This repository is maintained for educational, academic research, and technical evaluation purposes.
 * **Open Source Licensing:** No formal commercial open-source license is currently granted. Commercial use, public redistribution, or deployment in production insurance environments requires explicit written permission from the project authors and institution.
 * **Third-Party Research Datasets:** Research datasets (CarDD, FUNSD, SROIE) remain the intellectual property of their respective creators and are governed by their original academic licenses.
+
+---
+
+### Running Optional Dataset-Dependent & Historical Tests
+
+On a fresh Git clone, external research datasets (`datasets/CarDD_300/`, `datasets/FUNSD/`, `datasets/SROIE/`) and local SQLite databases (`backend/database/claimsense.db`) are intentionally excluded via `.gitignore`. Under `pytest tests/ --ignore=tests/load -v -rs`:
+
+- **Dataset-independent unit, API, verdict, PDF, async, and security tests** use the deterministic synthetic fixture `tests/fixtures/synthetic_vehicle_damage.jpg` (passing `validate_vehicle_image()`) and execute everywhere.
+- **10 dataset-dependent tests** skip automatically with explicit reasons when local `CarDD_300`, `FUNSD`, or `SROIE` assets are absent (8 requiring authentic damaged-vehicle photography for positive `YOLOv8s-CarDD` detection assertions, plus 2 dataset-integrity/evaluation tests). To run them locally, place those research datasets under `datasets/` and re-run `pytest tests/ --ignore=tests/load -v -rs`.
+- **`test_kcm0_history_and_integrity_preserved`** skips on a fresh clone without a non-empty local SQLite database; when `backend/database/claimsense.db` is present locally, it copies the file to a disposable temp directory and verifies historical `CLM-20261116-KCM0` integrity in isolation.
+- **`models/phase5/last.pt`** is an optional training-resume artifact not used by production inference (`models/cardd4000/yolov8s_best.pt` and fallback `models/phase5/best.pt` are provided via Git LFS).
+
