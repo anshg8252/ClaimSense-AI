@@ -408,7 +408,6 @@ class Phase4DocumentProcessingTests(unittest.TestCase):
 
     def test_dataset_evaluations_produce_reproducible_metrics(self):
         repo_root = Path(__file__).resolve().parents[1]
-<<<<<<< HEAD
         missing = []
         if not any((repo_root / "datasets" / "CarDD_300" / "test" / "images").glob("*.jpg")):
             missing.append("datasets/CarDD_300")
@@ -421,8 +420,6 @@ class Phase4DocumentProcessingTests(unittest.TestCase):
                 "External research dataset(s) unavailable (intentionally excluded from Git): "
                 + ", ".join(missing)
             )
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         from backend.services.dataset_evaluation import (
             evaluate_funsd_dataset,
             evaluate_sroie_dataset,

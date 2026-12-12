@@ -14,19 +14,13 @@ from backend.database.models import (
     ClaimNLPAnalysis,
     ClaimVerificationRun,
     ExtractedInformation,
-<<<<<<< HEAD
     Report,
     RiskAssessment,
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     VehicleDamageAnalysis,
     VerificationFinding,
 )
 from backend.services.nlp import ClaimNLPService
-<<<<<<< HEAD
 from backend.services.risk import FraudRiskAssessor
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 from backend.services.verification.damage_comparator import (
     compare_invoice_vs_damage,
     compare_narrative_vs_vision,
@@ -59,10 +53,7 @@ from backend.services.verification.rules import (
     STATUS_NOT_PRESENT,
 )
 from backend.services.verification.scoring import compute_verification_score_and_summary
-<<<<<<< HEAD
 from backend.services.verification.verdict import FinalVerdictEngine
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 from backend.utils.logger import setup_logger
 
 logger = setup_logger("claimsense.verification")
@@ -569,7 +560,6 @@ class ClaimVerificationService:
             "processing_time_ms": processing_time_ms,
         }
 
-<<<<<<< HEAD
     @staticmethod
     def _to_utc_dt(dt_val: Optional[datetime]) -> Optional[datetime]:
         if dt_val is None:
@@ -598,8 +588,6 @@ class ClaimVerificationService:
 
         return any(ts > run_ts for ts in timestamps)
 
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     @classmethod
     def verify_claim(cls, claim_id: str, force: bool = False) -> Dict[str, Any]:
         """Loads claim data from database, executes verification across pipeline stages, and persists run records."""
@@ -628,7 +616,6 @@ class ClaimVerificationService:
                         retryable=False,
                     )
 
-<<<<<<< HEAD
                 # Idempotency check: reuse existing run only when force is False, verdict exists,
                 # and no newer evidence (images, vision runs, OCR, documents, NLP) has arrived since latest_run.
                 if not force and claim.verification_runs and claim.final_verdict:
@@ -645,13 +632,6 @@ class ClaimVerificationService:
                         f"Newer evidence detected since verification run ID {latest_run.id} for {claim_id}; "
                         "re-evaluating against latest evidence."
                     )
-=======
-                # Idempotency check: reuse existing run if force is False
-                if not force and claim.verification_runs:
-                    latest_run = sorted(claim.verification_runs, key=lambda r: r.id)[-1]
-                    logger.info(f"Reusing existing verification run ID {latest_run.id} for {claim_id}")
-                    return latest_run.to_dict(include_findings=True)
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
                 claim_record = claim.to_dict(include_evidence=True)
 
@@ -759,7 +739,6 @@ class ClaimVerificationService:
                     )
                     db.add(finding)
 
-<<<<<<< HEAD
                 # Stage 7: Deterministic Fraud-Risk Assessment & Final Claim Verdict
                 current_stage = "risk_and_final_verdict"
                 risk_result = FraudRiskAssessor.assess(
@@ -821,14 +800,6 @@ class ClaimVerificationService:
                 run_payload["risk_assessment"] = risk_record.to_dict()
                 run_payload["final_verdict"] = claim.get_final_verdict_dict()
                 return run_payload
-=======
-                db.commit()
-                logger.info(
-                    f"Successfully completed Phase 7 Cross-Source Verification for {claim_id}: "
-                    f"Status={run.overall_status}, Score={run.consistency_score}%, {len(result['findings'])} findings"
-                )
-                return run.to_dict(include_findings=True)
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
         except VerificationPipelineError:
             raise
@@ -846,7 +817,6 @@ class ClaimVerificationService:
                 original_exc=exc,
                 retryable=True,
             ) from exc
-<<<<<<< HEAD
 
     @classmethod
     def evaluate_and_persist_verdict(cls, claim_id: str, force: bool = False) -> Dict[str, Any]:
@@ -861,5 +831,3 @@ class ClaimVerificationService:
             "final_verdict": verdict_dict.get("final_verdict") if isinstance(verdict_dict, dict) else None,
             "verification": verif_result,
         }
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89

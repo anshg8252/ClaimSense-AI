@@ -29,10 +29,7 @@ from backend.app import create_app
 from backend.config import Config
 from backend.database.db import get_db_session, close_engine
 from backend.database.models import Claim, ClaimImage, VehicleDamageAnalysis, User
-<<<<<<< HEAD
 from tests.fixtures import get_sample_vehicle_image_path, has_real_cardd_sample_image
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
 
 class VehicleDamageBugfixTestSuite(unittest.TestCase):
@@ -41,12 +38,7 @@ class VehicleDamageBugfixTestSuite(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.repo_root = Path(__file__).resolve().parents[1]
-<<<<<<< HEAD
         cls.cardd_img = get_sample_vehicle_image_path(cls.repo_root)
-=======
-        cls.cardd_img = cls.repo_root / "datasets" / "CarDD_300" / "test" / "images" / "000023.jpg"
-        assert cls.cardd_img.exists(), f"CarDD test image missing at {cls.cardd_img}"
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -291,14 +283,11 @@ class VehicleDamageBugfixTestSuite(unittest.TestCase):
     # Test Case 9: Successful Damage Detection on Replacement Image (200, detections)
     # -------------------------------------------------------------
     def test_tc9_successful_damage_detection_on_replacement_image(self):
-<<<<<<< HEAD
         if not has_real_cardd_sample_image(self.repo_root):
             self.skipTest(
                 "External dataset datasets/CarDD_300/test/images/000023.jpg is unavailable "
                 "(excluded from Git); YOLOv8s-CarDD requires realistic damage photography for positive detections."
             )
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         synth = self._make_synthetic_image("synth_for_damage.jpg")
         cid = self._create_claim_with_image(synth)
 
@@ -320,11 +309,7 @@ class VehicleDamageBugfixTestSuite(unittest.TestCase):
         an_data = an_res.get_json()
         self.assertTrue(an_data["success"])
         analysis = an_data["analysis"]
-<<<<<<< HEAD
         self.assertEqual(analysis["model_name"], "YOLOv8s-CarDD")
-=======
-        self.assertEqual(analysis["model_name"], "YOLOv8n-CarDD")
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         self.assertGreaterEqual(analysis["total_detections"], 1)
         self.assertGreater(analysis["highest_confidence"], 0.10)
         self.assertIn("detections", analysis)

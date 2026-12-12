@@ -18,7 +18,6 @@ from backend.config import Config
 
 
 def run_server(host: str, port: int, threads: int = 2, workers: int = 1, server_type: str = "auto"):
-<<<<<<< HEAD
     """Starts the single-process WSGI server.
 
     ClaimSense AI requires a single application process (workers=1) because
@@ -31,9 +30,6 @@ def run_server(host: str, port: int, threads: int = 2, workers: int = 1, server_
             "only a single application process (--workers 1) with ThreadedTaskBroker."
         )
 
-=======
-    """Starts the production WSGI server."""
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     os_name = platform.system().lower()
     selected_server = server_type.lower()
 
@@ -92,16 +88,12 @@ def main():
     parser.add_argument("--host", type=str, default=os.getenv("HOST", "127.0.0.1"), help="Binding host")
     parser.add_argument("--port", type=int, default=int(os.getenv("PORT", 5001)), help="Binding port")
     parser.add_argument("--threads", type=int, default=8, help="Worker thread count (Waitress/Gunicorn)")
-<<<<<<< HEAD
     parser.add_argument(
         "--workers",
         type=int,
         default=1,
         help="Process worker count (must remain 1; >1 is unsupported for process-local async queue)",
     )
-=======
-    parser.add_argument("--workers", type=int, default=4, help="Process worker count (Gunicorn)")
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     parser.add_argument(
         "--server",
         type=str,
@@ -111,7 +103,6 @@ def main():
     )
 
     args = parser.parse_args()
-<<<<<<< HEAD
     try:
         run_server(
             host=args.host,
@@ -123,15 +114,6 @@ def main():
     except ValueError as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
         sys.exit(2)
-=======
-    run_server(
-        host=args.host,
-        port=args.port,
-        threads=args.threads,
-        workers=args.workers,
-        server_type=args.server,
-    )
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
 
 if __name__ == "__main__":

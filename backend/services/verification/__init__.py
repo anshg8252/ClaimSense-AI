@@ -46,7 +46,6 @@ from backend.services.verification.service import (
     ClaimVerificationService,
     VerificationPipelineError,
 )
-<<<<<<< HEAD
 from backend.services.verification.verdict import (
     ALL_FINAL_VERDICTS,
     FinalVerdictEngine,
@@ -61,10 +60,6 @@ __all__ = [
     "VERDICT_MANUAL_REVIEW",
     "VERDICT_NOT_ACCEPTED",
     "FinalVerdictEngine",
-=======
-
-__all__ = [
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     "STATUS_MATCH",
     "STATUS_MISMATCH",
     "STATUS_MISSING_IN_SOURCE",

@@ -4,13 +4,9 @@
 .env
 .env.*
 *.pyc
-<<<<<<< HEAD
 **/*.pyc
 __pycache__
 **/__pycache__/
-=======
-__pycache__
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 .pytest_cache
 .venv
 venv/
@@ -30,22 +26,16 @@ scratch/
 tests/load/load_test_artifacts/
 
 # Local databases and uploads (mounted via docker-compose volumes)
-<<<<<<< HEAD
 **/*.db
 **/*.db-wal
 **/*.db-shm
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 data/*.db
 data/*.db-wal
 data/*.db-shm
 uploads/*
 reports/*
-<<<<<<< HEAD
 !reports/cardd4000/
 !reports/cardd4000/**
 !reports/phase5/
 !reports/phase5/**
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 backups/*

@@ -34,7 +34,6 @@ uploads/*
 # ==========================================
 reports/*
 !reports/.gitkeep
-<<<<<<< HEAD
 !reports/cardd4000/
 reports/cardd4000/*
 !reports/cardd4000/exp04_evaluation_results.json
@@ -42,8 +41,6 @@ reports/cardd4000/*
 reports/phase5/*
 !reports/phase5/evaluation_results.json
 !reports/phase5/evaluation_metrics.csv
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
 # ==========================================
 # MODEL WEIGHTS & CHECKPOINTS
@@ -55,7 +52,6 @@ reports/phase5/*
 *.weights
 models/*
 !models/.gitkeep
-<<<<<<< HEAD
 !models/cardd4000/
 models/cardd4000/*
 !models/cardd4000/yolov8s_best.pt
@@ -64,8 +60,6 @@ models/cardd4000/*
 models/phase5/*
 !models/phase5/best.pt
 !models/phase5/dataset.yaml
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 runs/**/weights/
 
 # ==========================================
@@ -76,11 +70,8 @@ datasets/FUNSD/
 datasets/SROIE/
 datasets/CarDD/
 datasets/CarDD_300/
-<<<<<<< HEAD
 datasets/CarDD_4000/
 *.cache
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 datasets/CarDD_Expanded_v1/
 datasets/domain_adaptation_dev/
 datasets/exp01_dataset/
@@ -108,11 +99,8 @@ runs/**/*.jpg
 runs/**/*.jpeg
 runs/**/*.png
 runs/detect/
-<<<<<<< HEAD
 runs/phase9_19/
 runs/segment/
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 runs/**/dataset_staging/
 runs/**/gate_o_staging/
 scratch/

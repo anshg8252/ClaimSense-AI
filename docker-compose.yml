@@ -1,11 +1,6 @@
 # ClaimSense AI — Production Multi-Container Compose Configuration
 # Milestone: Phase 12 Asynchronous Task Queue & Scalable Micro-Worker Architecture
 
-<<<<<<< HEAD
-=======
-version: "3.8"
-
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 services:
   redis:
     image: redis:7-alpine
@@ -37,22 +32,15 @@ services:
       - PORT=5001
       - SQLITE_WAL_MODE=true
       - JSON_LOGGING=true
-<<<<<<< HEAD
       - SECRET_KEY=${SECRET_KEY:?SECRET_KEY must be set in environment or .env}
       - DATABASE_PATH=${DATABASE_PATH:-/app/data/claimsense.db}
       - UPLOAD_FOLDER=${UPLOAD_FOLDER:-/app/uploads}
       - REPORTS_FOLDER=${REPORTS_FOLDER:-/app/reports}
-=======
-      - SECRET_KEY=${SECRET_KEY:-claimsense_prod_secret_token_at_least_32_characters_long_entropy}
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
       - CORS_ALLOWED_ORIGINS=http://localhost,http://127.0.0.1,http://localhost:5001
       - REDIS_URL=redis://redis:6379/0
       - QUEUE_BROKER_TYPE=redis
       - ASYNC_PROCESSING_ENABLED=true
-<<<<<<< HEAD
       - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-}
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     volumes:
       - claimsense_data:/app/data
       - claimsense_uploads:/app/uploads
@@ -66,11 +54,7 @@ services:
     networks:
       - claimsense-net
     healthcheck:
-<<<<<<< HEAD
       test: ["CMD", "curl", "-f", "http://127.0.0.1:5001/api/health/ready"]
-=======
-      test: ["CMD", "curl", "-f", "http://127.0.0.1:5001/api/health"]
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
       interval: 30s
       timeout: 5s
       retries: 3
@@ -82,7 +66,6 @@ services:
       dockerfile: Dockerfile
     container_name: claimsense-worker
     restart: unless-stopped
-<<<<<<< HEAD
     command: ["python", "scripts/run_worker.py", "--broker", "redis", "--skip-schema-init"]
     environment:
       - FLASK_ENV=production
@@ -90,11 +73,6 @@ services:
       - DATABASE_PATH=${DATABASE_PATH:-/app/data/claimsense.db}
       - UPLOAD_FOLDER=${UPLOAD_FOLDER:-/app/uploads}
       - REPORTS_FOLDER=${REPORTS_FOLDER:-/app/reports}
-=======
-    command: ["python", "scripts/run_worker.py", "--broker", "redis"]
-    environment:
-      - FLASK_ENV=production
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
       - REDIS_URL=redis://redis:6379/0
       - QUEUE_BROKER_TYPE=redis
       - ASYNC_PROCESSING_ENABLED=true
@@ -108,13 +86,16 @@ services:
     depends_on:
       redis:
         condition: service_healthy
-<<<<<<< HEAD
       app:
         condition: service_healthy
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     networks:
       - claimsense-net
+    healthcheck:
+      test: ["CMD", "python", "scripts/worker_healthcheck.py"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
   nginx:
     image: nginx:1.25-alpine
@@ -122,18 +103,10 @@ services:
     restart: unless-stopped
     ports:
       - "80:80"
-<<<<<<< HEAD
-=======
-      - "443:443"
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     volumes:
       - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./deploy/nginx/conf.d:/etc/nginx/conf.d:ro
       - ./frontend:/usr/share/nginx/html:ro
-<<<<<<< HEAD
-=======
-      - claimsense_reports:/app/reports:ro
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     depends_on:
       app:
         condition: service_healthy

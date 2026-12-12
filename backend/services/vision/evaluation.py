@@ -1,8 +1,4 @@
-<<<<<<< HEAD
 """Evaluation summary and metrics reader for ClaimSense CarDD vehicle damage models."""
-=======
-"""Evaluation summary and metrics reader for Phase 5 CarDD vehicle damage model."""
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
 import json
 from pathlib import Path
@@ -13,7 +9,6 @@ from backend.utils.logger import setup_logger
 logger = setup_logger("claimsense.vision.evaluation")
 
 
-<<<<<<< HEAD
 def get_model_evaluation_metrics(model_name: Optional[str] = None) -> Dict[str, Any]:
     """Reads empirical CarDD evaluation results from the reports directory.
 
@@ -38,15 +33,6 @@ def get_model_evaluation_metrics(model_name: Optional[str] = None) -> Dict[str, 
             repo_root / "static_benchmarks" / "phase5" / "evaluation_results.json",
             repo_root / "reports" / "vehicle_damage" / "evaluation_results.json",
         ]
-=======
-def get_model_evaluation_metrics() -> Dict[str, Any]:
-    """Reads empirical CarDD evaluation results from the reports directory."""
-    repo_root = Path(__file__).resolve().parents[3]
-    candidate_paths = [
-        repo_root / "reports" / "phase5" / "evaluation_results.json",
-        repo_root / "reports" / "vehicle_damage" / "evaluation_results.json",
-    ]
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
     json_path = None
     for p in candidate_paths:
@@ -65,13 +51,10 @@ def get_model_evaluation_metrics() -> Dict[str, Any]:
         with open(json_path, "r", encoding="utf-8") as f:
             data = json.load(f)
         data["status"] = "evaluated"
-<<<<<<< HEAD
         data.setdefault(
             "benchmark_provenance",
             "static_precomputed_test_evaluation" if is_yolov8s else "historical_phase5_cardd300_test_evaluation",
         )
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         return data
     except Exception as exc:
         logger.error(f"Error reading evaluation results from {json_path}: {exc}")

@@ -9,16 +9,12 @@ from pathlib import Path
 from flask import Blueprint, current_app, jsonify
 from sqlalchemy import text
 
-<<<<<<< HEAD
 from backend.database.db import (
     get_engine,
     get_db_session,
     is_database_initialized,
     verify_database_schema,
 )
-=======
-from backend.database.db import get_engine, get_db_session
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 from backend.database.models import Claim, User
 from backend.services.queue.manager import queue_manager
 
@@ -61,7 +57,6 @@ def readiness_probe():
     }
     details = {}
 
-<<<<<<< HEAD
     # 1. Database Connectivity, Schema Initialization & Journal Mode
     try:
         if not is_database_initialized():
@@ -71,24 +66,13 @@ def readiness_probe():
             result = conn.execute(text("SELECT 1")).scalar()
             if result != 1:
                 raise RuntimeError("Database connectivity check returned unexpected scalar.")
-=======
-    # 1. Database Connectivity & Journal Mode
-    try:
-        engine = get_engine()
-        with engine.connect() as conn:
-            result = conn.execute(text("SELECT 1")).scalar()
-            checks["database"] = (result == 1)
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
             # Query journal mode for SQLite
             if str(engine.url).startswith("sqlite"):
                 mode = conn.execute(text("PRAGMA journal_mode")).scalar()
                 details["sqlite_journal_mode"] = str(mode).upper()
-<<<<<<< HEAD
         verify_database_schema(engine)
         checks["database"] = True
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     except Exception as exc:
         details["database_error"] = str(exc)
 
@@ -104,7 +88,6 @@ def readiness_probe():
         details["storage_error"] = str(exc)
 
     # 3. Model Weight Checkpoint
-<<<<<<< HEAD
     base_dir = Path(current_app.config.get("BASE_DIR", "."))
     configured_rel = str(current_app.config.get("DAMAGE_MODEL_PATH", "models/phase5/best.pt")).strip()
     configured_path = Path(configured_rel)
@@ -121,11 +104,6 @@ def readiness_probe():
         if active_model_path and active_model_path.is_relative_to(base_dir)
         else (str(active_model_path) if active_model_path else configured_rel)
     )
-=======
-    model_path = Path(current_app.config.get("BASE_DIR", ".")) / "models" / "phase5" / "best.pt"
-    checks["ml_model_present"] = model_path.exists()
-    details["model_checkpoint"] = "verified" if model_path.exists() else "missing"
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
     # 4. Asynchronous Task Broker Availability
     try:

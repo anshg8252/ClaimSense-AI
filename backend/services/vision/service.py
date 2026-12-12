@@ -208,15 +208,12 @@ def process_claim_damage_detection(
         now_start = datetime.now(timezone.utc)
         record_id = None
 
-<<<<<<< HEAD
         initial_model_name = (
             "OpenCV-Vision-Fallback"
             if force_opencv
             else VehicleDamageDetector.get_instance().model_name
         )
 
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         with get_db_session() as db:
             active_rec = VehicleDamageAnalysis(
                 claim_id=claim_id,
@@ -224,11 +221,7 @@ def process_claim_damage_detection(
                 image_hash=content_hash,
                 image_path=rel_img_path,
                 original_image_path=rel_img_path,
-<<<<<<< HEAD
                 model_name=initial_model_name,
-=======
-                model_name="YOLOv8n-CarDD",
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
                 model_version="1.0.0",
                 detection_method="opencv_traditional_cv" if force_opencv else "yolov8_cardd",
                 analysis_status="processing",

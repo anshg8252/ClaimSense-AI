@@ -12,13 +12,9 @@ import logging
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-<<<<<<< HEAD
 from typing import Any, Dict, Optional, Tuple
 
 from sqlalchemy import or_
-=======
-from typing import Any, Dict, Optional
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
 from backend.config import Config
 from backend.database.db import get_db_session
@@ -32,7 +28,6 @@ from backend.utils.logger import setup_logger
 
 logger = setup_logger("claimsense.tasks")
 
-<<<<<<< HEAD
 PERMITTED_CLAIM_STATUSES: Tuple[str, ...] = ("QUEUED", "PENDING")
 
 
@@ -77,8 +72,6 @@ def _claim_task_for_execution(task_id: str, worker_id: Optional[str] = None) -> 
         state_desc = f"{existing.status}:{existing.error_code or existing.current_stage}"
         return False, state_desc
 
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
 def update_task_stage(
     task_id: str,
@@ -91,17 +84,13 @@ def update_task_stage(
     worker_id: Optional[str] = None,
 ) -> None:
     """Safely updates processing task stage, progress, and status in SQLite database."""
-<<<<<<< HEAD
     target_status = status.upper()
-=======
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     with get_db_session() as db:
         task = db.query(ProcessingTask).filter_by(task_id=task_id).first()
         if not task:
             logger.warning(f"Task '{task_id}' not found for stage update to '{stage}'.")
             return
 
-<<<<<<< HEAD
         if task.status in ("FAILED", "CANCELLED") and target_status not in ("FAILED", "CANCELLED"):
             logger.warning(
                 f"Blocked illegal task transition for '{task_id}': cannot move {task.status} "
@@ -110,9 +99,6 @@ def update_task_stage(
             return
 
         task.status = target_status
-=======
-        task.status = status.upper()
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         task.current_stage = stage.upper()
         task.progress_percent = max(0, min(100, progress_percent))
         task.updated_at = datetime.now(timezone.utc)
@@ -156,7 +142,6 @@ def execute_claim_processing_pipeline(
     logger.info(f"Starting asynchronous claim processing pipeline for claim '{claim_id}' (task_id: {task_id}).")
 
     if task_id:
-<<<<<<< HEAD
         claimed, observed_state = _claim_task_for_execution(task_id=task_id, worker_id=worker_id)
         if not claimed:
             msg = (
@@ -172,15 +157,6 @@ def execute_claim_processing_pipeline(
                 "observed_state": observed_state,
                 "reason": msg,
             }
-=======
-        update_task_stage(
-            task_id=task_id,
-            status="PROCESSING",
-            stage="INTAKE",
-            progress_percent=10,
-            worker_id=worker_id,
-        )
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
     results_summary: Dict[str, Any] = {
         "claim_id": claim_id,
@@ -312,7 +288,6 @@ def execute_claim_processing_pipeline(
         logger.info(f"[{claim_id}] Stage 4: Executing Phase 7 Cross-Source Triangulation...")
 
         try:
-<<<<<<< HEAD
             # Force fresh verification whenever pipeline stages updated evidence or this is a retry task
             should_force_verif = bool(
                 results_summary.get("ocr_success")
@@ -325,14 +300,10 @@ def execute_claim_processing_pipeline(
                     if t_rec and (t_rec.retry_count or 0) > 0:
                         should_force_verif = True
             verif_res = ClaimVerificationService.verify_claim(claim_id=claim_id, force=should_force_verif)
-=======
-            verif_res = ClaimVerificationService.verify_claim(claim_id=claim_id)
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
             results_summary["verification_success"] = True
             if isinstance(verif_res, dict):
                 results_summary["overall_status"] = verif_res.get("overall_status")
                 results_summary["consistency_score"] = verif_res.get("consistency_score")
-<<<<<<< HEAD
                 fv = verif_res.get("final_verdict")
                 if isinstance(fv, dict):
                     results_summary["final_verdict"] = fv.get("final_verdict")
@@ -343,16 +314,12 @@ def execute_claim_processing_pipeline(
                 f"[{claim_id}] Cross-source verification & verdict completed: "
                 f"status={results_summary.get('overall_status')}, verdict={results_summary.get('final_verdict')}"
             )
-=======
-            logger.info(f"[{claim_id}] Cross-source verification completed.")
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
         except Exception as verif_err:
             logger.warning(f"[{claim_id}] Cross-source verification encountered error: {verif_err}")
             results_summary["verification_error"] = str(verif_err)
 
         # -------------------------------------------------------------
         # Stage 5: Optional Report Snapshot Persistence (Phase 11 Hybrid)
-<<<<<<< HEAD
         # Strictly execute ONLY after verification & final verdict persist.
         # -------------------------------------------------------------
         if results_summary.get("verification_success") and results_summary.get("final_verdict"):
@@ -371,16 +338,6 @@ def execute_claim_processing_pipeline(
                 logger.debug(f"[{claim_id}] Report auto-freeze skipped: {rep_err}")
         else:
             logger.warning(f"[{claim_id}] Skipping report auto-freeze until verification and final verdict succeed.")
-=======
-        # -------------------------------------------------------------
-        try:
-            frozen = freeze_report(claim_id=claim_id, user_id=None, report_type="VERIFICATION_AUDIT")
-            if frozen:
-                results_summary["report_frozen"] = True
-                results_summary["report_hash"] = frozen.get("file_hash")
-        except Exception as rep_err:
-            logger.debug(f"[{claim_id}] Report auto-freeze skipped: {rep_err}")
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
         # -------------------------------------------------------------
         # Terminal Completion

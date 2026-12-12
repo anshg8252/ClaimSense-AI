@@ -1,5 +1,4 @@
 """Unit tests for ClaimSense AI health endpoint."""
-<<<<<<< HEAD
 import shutil
 import tempfile
 import unittest
@@ -8,17 +7,12 @@ from pathlib import Path
 from backend.app import create_app
 from backend.config import Config
 from backend.database.db import close_engine
-=======
-import unittest
-from backend.app import create_app
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
 
 
 class HealthEndpointTestCase(unittest.TestCase):
     """Test health check route and app initialization."""
 
     def setUp(self):
-<<<<<<< HEAD
         self._temp_dir = Path(tempfile.mkdtemp(prefix="claimsense_health_test_"))
         db_path = self._temp_dir / "health_test.db"
 
@@ -37,11 +31,6 @@ class HealthEndpointTestCase(unittest.TestCase):
         close_engine()
         shutil.rmtree(self._temp_dir, ignore_errors=True)
 
-=======
-        self.app = create_app()
-        self.client = self.app.test_client()
-
->>>>>>> 966374a25445d52ababbc016f7a39246a8f6ce89
     def test_health_check_status_code(self):
         """Ensure /api/health returns 200 OK."""
         response = self.client.get("/api/health")
