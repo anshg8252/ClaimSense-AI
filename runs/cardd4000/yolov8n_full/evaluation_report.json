@@ -1,0 +1,702 @@
+{
+  "checkpoint": {
+    "path": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\runs\\cardd4000\\yolov8n_full\\weights\\best.pt",
+    "size_bytes": 6492970,
+    "sha256": "b70d917c3fb00fde5be53516f5adef1cc13d77edbfa3382fe15c26b5c679bd9e",
+    "ckpt_epoch_field": -1,
+    "ckpt_best_fitness": null,
+    "classes": {
+      "0": "dent",
+      "1": "scratch",
+      "2": "crack",
+      "3": "glass shatter",
+      "4": "lamp broken",
+      "5": "tire flat"
+    }
+  },
+  "validation_eval": {
+    "overall": {
+      "precision": 0.75769,
+      "recall": 0.66226,
+      "mAP50": 0.69237,
+      "mAP50_95": 0.54611,
+      "fitness": 0.54611
+    },
+    "per_class": {
+      "dent": {
+        "class_id": 0,
+        "precision": 0.6937,
+        "recall": 0.47705,
+        "ap50": 0.54098,
+        "ap50_95": 0.28384
+      },
+      "scratch": {
+        "class_id": 1,
+        "precision": 0.63087,
+        "recall": 0.4794,
+        "ap50": 0.50621,
+        "ap50_95": 0.28113
+      },
+      "crack": {
+        "class_id": 2,
+        "precision": 0.50782,
+        "recall": 0.33228,
+        "ap50": 0.31611,
+        "ap50_95": 0.16201
+      },
+      "glass shatter": {
+        "class_id": 3,
+        "precision": 0.97024,
+        "recall": 0.96602,
+        "ap50": 0.98754,
+        "ap50_95": 0.92416
+      },
+      "lamp broken": {
+        "class_id": 4,
+        "precision": 0.81513,
+        "recall": 0.8156,
+        "ap50": 0.85188,
+        "ap50_95": 0.72569
+      },
+      "tire flat": {
+        "class_id": 5,
+        "precision": 0.92836,
+        "recall": 0.90323,
+        "ap50": 0.9515,
+        "ap50_95": 0.89985
+      }
+    },
+    "speed_ms_per_img": {
+      "preprocess": 0.826,
+      "inference": 5.352,
+      "loss": 0.002,
+      "postprocess": 1.608
+    },
+    "confusion_matrix_labels": [
+      "dent",
+      "scratch",
+      "crack",
+      "glass shatter",
+      "lamp broken",
+      "tire flat",
+      "background"
+    ],
+    "confusion_matrix": [
+      [
+        400.0,
+        24.0,
+        2.0,
+        0.0,
+        2.0,
+        1.0,
+        10923.0
+      ],
+      [
+        45.0,
+        612.0,
+        14.0,
+        1.0,
+        2.0,
+        0.0,
+        18418.0
+      ],
+      [
+        8.0,
+        19.0,
+        130.0,
+        0.0,
+        0.0,
+        0.0,
+        8978.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        133.0,
+        1.0,
+        0.0,
+        232.0
+      ],
+      [
+        2.0,
+        0.0,
+        0.0,
+        0.0,
+        130.0,
+        0.0,
+        488.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        60.0,
+        141.0
+      ],
+      [
+        46.0,
+        72.0,
+        31.0,
+        1.0,
+        6.0,
+        1.0,
+        0.0
+      ]
+    ]
+  },
+  "test_eval": {
+    "overall": {
+      "precision": 0.73459,
+      "recall": 0.63759,
+      "mAP50": 0.69107,
+      "mAP50_95": 0.53601,
+      "fitness": 0.53601
+    },
+    "per_class": {
+      "dent": {
+        "class_id": 0,
+        "precision": 0.64148,
+        "recall": 0.56356,
+        "ap50": 0.57992,
+        "ap50_95": 0.31632
+      },
+      "scratch": {
+        "class_id": 1,
+        "precision": 0.62469,
+        "recall": 0.46906,
+        "ap50": 0.5395,
+        "ap50_95": 0.29276
+      },
+      "crack": {
+        "class_id": 2,
+        "precision": 0.49993,
+        "recall": 0.25714,
+        "ap50": 0.33271,
+        "ap50_95": 0.17398
+      },
+      "glass shatter": {
+        "class_id": 3,
+        "precision": 0.9133,
+        "recall": 0.94366,
+        "ap50": 0.98051,
+        "ap50_95": 0.91108
+      },
+      "lamp broken": {
+        "class_id": 4,
+        "precision": 0.79623,
+        "recall": 0.73625,
+        "ap50": 0.81138,
+        "ap50_95": 0.65473
+      },
+      "tire flat": {
+        "class_id": 5,
+        "precision": 0.93192,
+        "recall": 0.85585,
+        "ap50": 0.90241,
+        "ap50_95": 0.86722
+      }
+    },
+    "speed_ms_per_img": {
+      "preprocess": 0.819,
+      "inference": 4.451,
+      "loss": 0.002,
+      "postprocess": 1.526
+    },
+    "confusion_matrix_labels": [
+      "dent",
+      "scratch",
+      "crack",
+      "glass shatter",
+      "lamp broken",
+      "tire flat",
+      "background"
+    ],
+    "confusion_matrix": [
+      [
+        197.0,
+        23.0,
+        1.0,
+        1.0,
+        0.0,
+        0.0,
+        5550.0
+      ],
+      [
+        18.0,
+        261.0,
+        8.0,
+        0.0,
+        0.0,
+        0.0,
+        8691.0
+      ],
+      [
+        1.0,
+        8.0,
+        54.0,
+        0.0,
+        0.0,
+        0.0,
+        3887.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        70.0,
+        0.0,
+        0.0,
+        144.0
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        64.0,
+        0.0,
+        258.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        30.0,
+        67.0
+      ],
+      [
+        19.0,
+        15.0,
+        7.0,
+        0.0,
+        5.0,
+        2.0,
+        0.0
+      ]
+    ]
+  },
+  "sample_inference": [
+    {
+      "filename": "000012.jpg",
+      "saved_plot": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\runs\\cardd4000\\yolov8n_full\\sample_predictions\\000012.jpg",
+      "target_class": "tire flat",
+      "gt_classes": [
+        "tire flat"
+      ],
+      "num_detections": 1,
+      "detections": [
+        {
+          "class_id": 5,
+          "class_name": "tire flat",
+          "confidence": 0.9645,
+          "xyxy": [
+            30.6,
+            215.7,
+            361.9,
+            557.5
+          ]
+        }
+      ],
+      "speed_ms": {
+        "preprocess": 5.554,
+        "inference": 13.613,
+        "postprocess": 3.711
+      }
+    },
+    {
+      "filename": "000057.jpg",
+      "saved_plot": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\runs\\cardd4000\\yolov8n_full\\sample_predictions\\000057.jpg",
+      "target_class": "tire flat",
+      "gt_classes": [
+        "tire flat"
+      ],
+      "num_detections": 1,
+      "detections": [
+        {
+          "class_id": 5,
+          "class_name": "tire flat",
+          "confidence": 0.9514,
+          "xyxy": [
+            356.9,
+            3.3,
+            984.9,
+            555.1
+          ]
+        }
+      ],
+      "speed_ms": {
+        "preprocess": 9.43,
+        "inference": 26.342,
+        "postprocess": 1.99
+      }
+    },
+    {
+      "filename": "000042.jpg",
+      "saved_plot": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\runs\\cardd4000\\yolov8n_full\\sample_predictions\\000042.jpg",
+      "target_class": "glass shatter",
+      "gt_classes": [
+        "dent",
+        "scratch",
+        "crack",
+        "glass shatter",
+        "lamp broken"
+      ],
+      "num_detections": 6,
+      "detections": [
+        {
+          "class_id": 3,
+          "class_name": "glass shatter",
+          "confidence": 0.9282,
+          "xyxy": [
+            228.6,
+            122.3,
+            687.0,
+            255.3
+          ]
+        },
+        {
+          "class_id": 0,
+          "class_name": "dent",
+          "confidence": 0.8051,
+          "xyxy": [
+            281.6,
+            260.1,
+            833.0,
+            409.3
+          ]
+        },
+        {
+          "class_id": 0,
+          "class_name": "dent",
+          "confidence": 0.6633,
+          "xyxy": [
+            221.6,
+            79.0,
+            542.0,
+            134.1
+          ]
+        },
+        {
+          "class_id": 0,
+          "class_name": "dent",
+          "confidence": 0.6536,
+          "xyxy": [
+            187.7,
+            269.9,
+            335.2,
+            439.6
+          ]
+        },
+        {
+          "class_id": 0,
+          "class_name": "dent",
+          "confidence": 0.4804,
+          "xyxy": [
+            279.7,
+            457.5,
+            399.6,
+            583.5
+          ]
+        },
+        {
+          "class_id": 0,
+          "class_name": "dent",
+          "confidence": 0.2549,
+          "xyxy": [
+            79.4,
+            236.3,
+            159.2,
+            387.4
+          ]
+        }
+      ],
+      "speed_ms": {
+        "preprocess": 1.849,
+        "inference": 13.977,
+        "postprocess": 1.679
+      }
+    },
+    {
+      "filename": "000090.jpg",
+      "saved_plot": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\runs\\cardd4000\\yolov8n_full\\sample_predictions\\000090.jpg",
+      "target_class": "glass shatter",
+      "gt_classes": [
+        "glass shatter"
+      ],
+      "num_detections": 1,
+      "detections": [
+        {
+          "class_id": 3,
+          "class_name": "glass shatter",
+          "confidence": 0.8555,
+          "xyxy": [
+            71.5,
+            209.8,
+            818.8,
+            619.4
+          ]
+        }
+      ],
+      "speed_ms": {
+        "preprocess": 2.142,
+        "inference": 110.92,
+        "postprocess": 2.265
+      }
+    },
+    {
+      "filename": "000040.jpg",
+      "saved_plot": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\runs\\cardd4000\\yolov8n_full\\sample_predictions\\000040.jpg",
+      "target_class": "lamp broken",
+      "gt_classes": [
+        "scratch",
+        "lamp broken"
+      ],
+      "num_detections": 1,
+      "detections": [
+        {
+          "class_id": 1,
+          "class_name": "scratch",
+          "confidence": 0.6976,
+          "xyxy": [
+            394.2,
+            276.9,
+            668.0,
+            610.0
+          ]
+        }
+      ],
+      "speed_ms": {
+        "preprocess": 1.923,
+        "inference": 17.249,
+        "postprocess": 1.884
+      }
+    },
+    {
+      "filename": "000082.jpg",
+      "saved_plot": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\runs\\cardd4000\\yolov8n_full\\sample_predictions\\000082.jpg",
+      "target_class": "lamp broken",
+      "gt_classes": [
+        "scratch",
+        "lamp broken"
+      ],
+      "num_detections": 1,
+      "detections": [
+        {
+          "class_id": 1,
+          "class_name": "scratch",
+          "confidence": 0.7478,
+          "xyxy": [
+            327.5,
+            114.6,
+            885.5,
+            483.7
+          ]
+        }
+      ],
+      "speed_ms": {
+        "preprocess": 1.846,
+        "inference": 14.493,
+        "postprocess": 2.005
+      }
+    },
+    {
+      "filename": "000044.jpg",
+      "saved_plot": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\runs\\cardd4000\\yolov8n_full\\sample_predictions\\000044.jpg",
+      "target_class": "crack",
+      "gt_classes": [
+        "dent",
+        "scratch",
+        "crack"
+      ],
+      "num_detections": 3,
+      "detections": [
+        {
+          "class_id": 0,
+          "class_name": "dent",
+          "confidence": 0.7759,
+          "xyxy": [
+            524.4,
+            209.7,
+            737.6,
+            369.5
+          ]
+        },
+        {
+          "class_id": 1,
+          "class_name": "scratch",
+          "confidence": 0.5355,
+          "xyxy": [
+            136.9,
+            408.9,
+            453.9,
+            529.9
+          ]
+        },
+        {
+          "class_id": 0,
+          "class_name": "dent",
+          "confidence": 0.3203,
+          "xyxy": [
+            106.1,
+            449.4,
+            237.6,
+            663.9
+          ]
+        }
+      ],
+      "speed_ms": {
+        "preprocess": 2.768,
+        "inference": 15.084,
+        "postprocess": 1.796
+      }
+    },
+    {
+      "filename": "000088.jpg",
+      "saved_plot": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\runs\\cardd4000\\yolov8n_full\\sample_predictions\\000088.jpg",
+      "target_class": "crack",
+      "gt_classes": [
+        "crack"
+      ],
+      "num_detections": 1,
+      "detections": [
+        {
+          "class_id": 1,
+          "class_name": "scratch",
+          "confidence": 0.4214,
+          "xyxy": [
+            94.2,
+            114.9,
+            507.5,
+            552.2
+          ]
+        }
+      ],
+      "speed_ms": {
+        "preprocess": 2.754,
+        "inference": 18.36,
+        "postprocess": 1.842
+      }
+    },
+    {
+      "filename": "000023.jpg",
+      "saved_plot": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\runs\\cardd4000\\yolov8n_full\\sample_predictions\\000023.jpg",
+      "target_class": "dent",
+      "gt_classes": [
+        "dent",
+        "scratch"
+      ],
+      "num_detections": 1,
+      "detections": [
+        {
+          "class_id": 0,
+          "class_name": "dent",
+          "confidence": 0.721,
+          "xyxy": [
+            272.9,
+            169.8,
+            501.6,
+            287.1
+          ]
+        }
+      ],
+      "speed_ms": {
+        "preprocess": 2.014,
+        "inference": 17.107,
+        "postprocess": 1.336
+      }
+    },
+    {
+      "filename": "000033.jpg",
+      "saved_plot": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\runs\\cardd4000\\yolov8n_full\\sample_predictions\\000033.jpg",
+      "target_class": "dent",
+      "gt_classes": [
+        "dent"
+      ],
+      "num_detections": 1,
+      "detections": [
+        {
+          "class_id": 0,
+          "class_name": "dent",
+          "confidence": 0.7832,
+          "xyxy": [
+            270.8,
+            194.4,
+            665.2,
+            519.2
+          ]
+        }
+      ],
+      "speed_ms": {
+        "preprocess": 2.428,
+        "inference": 112.216,
+        "postprocess": 3.275
+      }
+    },
+    {
+      "filename": "000015.jpg",
+      "saved_plot": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\runs\\cardd4000\\yolov8n_full\\sample_predictions\\000015.jpg",
+      "target_class": "scratch",
+      "gt_classes": [
+        "scratch"
+      ],
+      "num_detections": 1,
+      "detections": [
+        {
+          "class_id": 1,
+          "class_name": "scratch",
+          "confidence": 0.4395,
+          "xyxy": [
+            302.5,
+            435.5,
+            992.0,
+            606.0
+          ]
+        }
+      ],
+      "speed_ms": {
+        "preprocess": 3.077,
+        "inference": 17.813,
+        "postprocess": 1.895
+      }
+    },
+    {
+      "filename": "000224.jpg",
+      "saved_plot": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\runs\\cardd4000\\yolov8n_full\\sample_predictions\\000224.jpg",
+      "target_class": "scratch",
+      "gt_classes": [
+        "scratch",
+        "glass shatter"
+      ],
+      "num_detections": 1,
+      "detections": [
+        {
+          "class_id": 3,
+          "class_name": "glass shatter",
+          "confidence": 0.9085,
+          "xyxy": [
+            0.0,
+            145.2,
+            997.9,
+            482.1
+          ]
+        }
+      ],
+      "speed_ms": {
+        "preprocess": 1.884,
+        "inference": 15.798,
+        "postprocess": 2.78
+      }
+    }
+  ],
+  "production_isolation": {
+    "prod_model": "C:\\Users\\ansh9\\Desktop\\Claimsense Ai\\models\\phase5\\best.pt",
+    "hash_before": "90d489e46ff8521edff88d522f0feffa164ac38a53b84700594c02a69e515565",
+    "hash_after": "90d489e46ff8521edff88d522f0feffa164ac38a53b84700594c02a69e515565",
+    "untouched": true
+  }
+}

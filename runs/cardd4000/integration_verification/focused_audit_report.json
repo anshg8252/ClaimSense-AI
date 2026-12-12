@@ -1,0 +1,478 @@
+{
+  "path_resolution_audit": {
+    "config_base_dir": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model",
+    "detector_parents3_base_dir": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model",
+    "base_dirs_match": true,
+    "relative_candidate_from_temp_cwd": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\models\\phase5\\best.pt",
+    "relative_candidate_ok": true,
+    "absolute_candidate": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\models\\phase5\\best.pt",
+    "absolute_candidate_ok": true,
+    "default_resolved": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\models\\cardd4000\\yolov8n_best.pt",
+    "default_ok": true,
+    "env_relative_override": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\models\\phase5\\best.pt",
+    "env_relative_ok": true,
+    "env_absolute_override": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\models\\cardd4000\\yolov8n_best.pt",
+    "env_absolute_ok": true
+  },
+  "device_env_audit": {
+    "DAMAGE_MODEL_DEVICE=0": {
+      "env_device": "0",
+      "detector_device": "0",
+      "result_device": "0",
+      "model_path": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\models\\cardd4000\\yolov8n_best.pt",
+      "total_detections": 1,
+      "damage_categories": [
+        "tire flat"
+      ],
+      "highest_confidence": 0.9645,
+      "processing_time_ms": 3668.57,
+      "cuda_peak_alloc_mib": 26.26
+    },
+    "DAMAGE_MODEL_DEVICE=cpu": {
+      "env_device": "cpu",
+      "detector_device": "cpu",
+      "result_device": "cpu",
+      "model_path": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\models\\cardd4000\\yolov8n_best.pt",
+      "total_detections": 1,
+      "damage_categories": [
+        "tire flat"
+      ],
+      "highest_confidence": 0.9645,
+      "processing_time_ms": 2926.13,
+      "cuda_peak_alloc_mib": 0.0
+    }
+  },
+  "latency_equivalent_conditions": {
+    "cpu": {
+      "num_images": 25,
+      "conditions": "imgsz=640, conf=0.15, iou=0.45, half=False, device=cpu",
+      "load_and_quality_mean_ms": 36.7,
+      "standalone_yolo_fp32_mean_ms": 49.67,
+      "standalone_yolo_fp32_median_ms": 47.35,
+      "standalone_yolo_fp32_fps": 20.13,
+      "integrated_detect_damage_mean_ms": 74.38,
+      "integrated_detect_damage_median_ms": 74.78,
+      "integrated_detect_damage_fps": 13.44,
+      "standalone_yolo_fp16": null
+    },
+    "gpu_0": {
+      "num_images": 25,
+      "conditions": "imgsz=640, conf=0.15, iou=0.45, half=False, device=0",
+      "load_and_quality_mean_ms": 41.22,
+      "standalone_yolo_fp32_mean_ms": 35.26,
+      "standalone_yolo_fp32_median_ms": 24.67,
+      "standalone_yolo_fp32_fps": 28.36,
+      "integrated_detect_damage_mean_ms": 59.47,
+      "integrated_detect_damage_median_ms": 60.25,
+      "integrated_detect_damage_fps": 16.81,
+      "standalone_yolo_fp16": {
+        "mean_ms": 43.09,
+        "median_ms": 23.81,
+        "fps": 23.21
+      }
+    }
+  },
+  "sample_000042_investigation": {
+    "image_size": {
+      "width": 1000,
+      "height": 667
+    },
+    "ground_truth_count": 12,
+    "ground_truth_boxes": [
+      {
+        "gt_idx": 1,
+        "class_id": 0,
+        "category": "dent",
+        "bbox": [
+          69.5,
+          236.3,
+          180.1,
+          392.8
+        ],
+        "area_px": 17313.3
+      },
+      {
+        "gt_idx": 2,
+        "class_id": 0,
+        "category": "dent",
+        "bbox": [
+          247.6,
+          330.4,
+          332.7,
+          428.0
+        ],
+        "area_px": 8300.4
+      },
+      {
+        "gt_idx": 3,
+        "class_id": 1,
+        "category": "scratch",
+        "bbox": [
+          210.2,
+          88.1,
+          563.7,
+          136.5
+        ],
+        "area_px": 17079.2
+      },
+      {
+        "gt_idx": 4,
+        "class_id": 1,
+        "category": "scratch",
+        "bbox": [
+          310.7,
+          297.2,
+          439.2,
+          410.5
+        ],
+        "area_px": 14554.5
+      },
+      {
+        "gt_idx": 5,
+        "class_id": 1,
+        "category": "scratch",
+        "bbox": [
+          304.4,
+          460.0,
+          397.2,
+          526.5
+        ],
+        "area_px": 6170.3
+      },
+      {
+        "gt_idx": 6,
+        "class_id": 1,
+        "category": "scratch",
+        "bbox": [
+          329.5,
+          561.3,
+          408.3,
+          585.2
+        ],
+        "area_px": 1887.3
+      },
+      {
+        "gt_idx": 7,
+        "class_id": 1,
+        "category": "scratch",
+        "bbox": [
+          409.7,
+          264.5,
+          724.0,
+          399.3
+        ],
+        "area_px": 42388.3
+      },
+      {
+        "gt_idx": 8,
+        "class_id": 1,
+        "category": "scratch",
+        "bbox": [
+          754.4,
+          307.5,
+          827.8,
+          384.9
+        ],
+        "area_px": 5681.9
+      },
+      {
+        "gt_idx": 9,
+        "class_id": 2,
+        "category": "crack",
+        "bbox": [
+          275.4,
+          451.2,
+          334.4,
+          501.6
+        ],
+        "area_px": 2975.9
+      },
+      {
+        "gt_idx": 10,
+        "class_id": 2,
+        "category": "crack",
+        "bbox": [
+          362.2,
+          525.1,
+          379.9,
+          564.5
+        ],
+        "area_px": 696.0
+      },
+      {
+        "gt_idx": 11,
+        "class_id": 3,
+        "category": "glass shatter",
+        "bbox": [
+          232.0,
+          120.5,
+          671.0,
+          251.5
+        ],
+        "area_px": 57522.2
+      },
+      {
+        "gt_idx": 12,
+        "class_id": 4,
+        "category": "lamp broken",
+        "bbox": [
+          414.5,
+          416.1,
+          565.9,
+          464.7
+        ],
+        "area_px": 7369.1
+      }
+    ],
+    "predictions_conf015_iou045_count": 7,
+    "dent_pairwise_overlaps": [
+      {
+        "box_a_idx": 2,
+        "box_a_conf": 0.8052,
+        "box_b_idx": 4,
+        "box_b_conf": 0.6531,
+        "iou": 0.0748,
+        "containment_ratio": 0.2983
+      },
+      {
+        "box_a_idx": 2,
+        "box_a_conf": 0.8052,
+        "box_b_idx": 7,
+        "box_b_conf": 0.243,
+        "iou": 0.0486,
+        "containment_ratio": 0.4476
+      },
+      {
+        "box_a_idx": 4,
+        "box_a_conf": 0.6531,
+        "box_b_idx": 7,
+        "box_b_conf": 0.243,
+        "iou": 0.3735,
+        "containment_ratio": 0.9887
+      }
+    ],
+    "prediction_to_gt_analysis": [
+      {
+        "det_idx": 1,
+        "pred_cat": "glass shatter",
+        "conf": 0.9282,
+        "bbox": [
+          228.6,
+          122.3,
+          687.0,
+          255.3
+        ],
+        "area_px": 60967.2,
+        "best_same_class_gt": {
+          "gt_idx": 11,
+          "gt_cat": "glass shatter",
+          "iou": 0.9184,
+          "contain": 0.9863
+        },
+        "best_any_class_gt": {
+          "gt_idx": 11,
+          "gt_cat": "glass shatter",
+          "iou": 0.9184,
+          "contain": 0.9863
+        }
+      },
+      {
+        "det_idx": 2,
+        "pred_cat": "dent",
+        "conf": 0.8052,
+        "bbox": [
+          281.6,
+          260.1,
+          833.0,
+          409.2
+        ],
+        "area_px": 82213.7,
+        "best_same_class_gt": {
+          "gt_idx": 2,
+          "gt_cat": "dent",
+          "iou": 0.0466,
+          "contain": 0.4848
+        },
+        "best_any_class_gt": {
+          "gt_idx": 7,
+          "gt_cat": "scratch",
+          "iou": 0.5153,
+          "contain": 1.0
+        }
+      },
+      {
+        "det_idx": 3,
+        "pred_cat": "dent",
+        "conf": 0.6627,
+        "bbox": [
+          221.6,
+          79.0,
+          542.0,
+          134.1
+        ],
+        "area_px": 17654.0,
+        "best_same_class_gt": {
+          "gt_idx": 1,
+          "gt_cat": "dent",
+          "iou": 0.0,
+          "contain": 0.0
+        },
+        "best_any_class_gt": {
+          "gt_idx": 3,
+          "gt_cat": "scratch",
+          "iou": 0.736,
+          "contain": 0.8614
+        }
+      },
+      {
+        "det_idx": 4,
+        "pred_cat": "dent",
+        "conf": 0.6531,
+        "bbox": [
+          187.7,
+          270.0,
+          335.2,
+          439.6
+        ],
+        "area_px": 25016.0,
+        "best_same_class_gt": {
+          "gt_idx": 2,
+          "gt_cat": "dent",
+          "iou": 0.332,
+          "contain": 1.0
+        },
+        "best_any_class_gt": {
+          "gt_idx": 2,
+          "gt_cat": "dent",
+          "iou": 0.332,
+          "contain": 1.0
+        }
+      },
+      {
+        "det_idx": 5,
+        "pred_cat": "dent",
+        "conf": 0.4802,
+        "bbox": [
+          279.7,
+          457.5,
+          399.6,
+          583.5
+        ],
+        "area_px": 15107.4,
+        "best_same_class_gt": {
+          "gt_idx": 1,
+          "gt_cat": "dent",
+          "iou": 0.0,
+          "contain": 0.0
+        },
+        "best_any_class_gt": {
+          "gt_idx": 5,
+          "gt_cat": "scratch",
+          "iou": 0.4085,
+          "contain": 1.0
+        }
+      },
+      {
+        "det_idx": 6,
+        "pred_cat": "dent",
+        "conf": 0.2544,
+        "bbox": [
+          78.6,
+          236.6,
+          171.8,
+          388.2
+        ],
+        "area_px": 14129.1,
+        "best_same_class_gt": {
+          "gt_idx": 1,
+          "gt_cat": "dent",
+          "iou": 0.8163,
+          "contain": 1.0
+        },
+        "best_any_class_gt": {
+          "gt_idx": 1,
+          "gt_cat": "dent",
+          "iou": 0.8163,
+          "contain": 1.0
+        }
+      },
+      {
+        "det_idx": 7,
+        "pred_cat": "dent",
+        "conf": 0.243,
+        "bbox": [
+          248.0,
+          331.4,
+          336.2,
+          439.0
+        ],
+        "area_px": 9490.3,
+        "best_same_class_gt": {
+          "gt_idx": 2,
+          "gt_cat": "dent",
+          "iou": 0.851,
+          "contain": 0.9851
+        },
+        "best_any_class_gt": {
+          "gt_idx": 2,
+          "gt_cat": "dent",
+          "iou": 0.851,
+          "contain": 0.9851
+        }
+      }
+    ]
+  },
+  "validation_set_conf_nms_audit": [
+    {
+      "label": "YOLO eval default",
+      "conf": 0.001,
+      "iou": 0.7,
+      "precision": 0.75769,
+      "recall": 0.66226,
+      "mAP50": 0.69428,
+      "mAP50_95": 0.54691
+    },
+    {
+      "label": "Backend default (conf=0.15, iou=0.45)",
+      "conf": 0.15,
+      "iou": 0.45,
+      "precision": 0.76931,
+      "recall": 0.66373,
+      "mAP50": 0.65522,
+      "mAP50_95": 0.5221
+    },
+    {
+      "label": "Standard preview (conf=0.25, iou=0.45)",
+      "conf": 0.25,
+      "iou": 0.45,
+      "precision": 0.76931,
+      "recall": 0.66373,
+      "mAP50": 0.63612,
+      "mAP50_95": 0.51192
+    },
+    {
+      "label": "Val peak-F1 conf (conf=0.411, iou=0.45)",
+      "conf": 0.411,
+      "iou": 0.45,
+      "precision": 0.77737,
+      "recall": 0.65645,
+      "mAP50": 0.61113,
+      "mAP50_95": 0.49925
+    },
+    {
+      "label": "Backend conf, looser NMS (conf=0.15, iou=0.70)",
+      "conf": 0.15,
+      "iou": 0.7,
+      "precision": 0.75769,
+      "recall": 0.66226,
+      "mAP50": 0.65552,
+      "mAP50_95": 0.52589
+    }
+  ],
+  "production_integrity": {
+    "desktop_phase5_sha256": "90d489e46ff8521edff88d522f0feffa164ac38a53b84700594c02a69e515565",
+    "worktree_phase5_sha256": "90d489e46ff8521edff88d522f0feffa164ac38a53b84700594c02a69e515565",
+    "worktree_cardd4000_sha256": "b70d917c3fb00fde5be53516f5adef1cc13d77edbfa3382fe15c26b5c679bd9e",
+    "unchanged": true
+  }
+}

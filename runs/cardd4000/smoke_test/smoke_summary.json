@@ -1,0 +1,74 @@
+{
+  "mode": "smoke",
+  "status": "PASSED",
+  "duration_sec": 182.11,
+  "duration_min": 3.04,
+  "epochs_completed": 2,
+  "batch_size": 4,
+  "workers": 2,
+  "torch_peak_alloc_mib": 542.08,
+  "torch_peak_reserved_mib": 812.0,
+  "gpu_smi_summary": {
+    "sample_count": 88,
+    "gpu_util_avg_pct": 35.72,
+    "gpu_util_max_pct": 71.0,
+    "smi_vram_peak_mib": 945.0,
+    "smi_vram_total_mib": 4096.0,
+    "temp_min_c": 33.0,
+    "temp_max_c": 81.0
+  },
+  "finite_losses": true,
+  "loss_issues": [],
+  "epoch_metrics": [
+    {
+      "epoch": 1.0,
+      "time": 89.2727,
+      "train/box_loss": 1.7062,
+      "train/cls_loss": 2.95658,
+      "train/dfl_loss": 1.88952,
+      "metrics/precision(B)": 0.55915,
+      "metrics/recall(B)": 0.34357,
+      "metrics/mAP50(B)": 0.34274,
+      "metrics/mAP50-95(B)": 0.21694,
+      "val/box_loss": 1.83979,
+      "val/cls_loss": 3.07216,
+      "val/dfl_loss": 2.05452,
+      "lr/pg0": 0.001,
+      "lr/pg1": 0.001,
+      "lr/pg2": 0.001
+    },
+    {
+      "epoch": 2.0,
+      "time": 146.743,
+      "train/box_loss": 1.56382,
+      "train/cls_loss": 2.45743,
+      "train/dfl_loss": 1.7549,
+      "metrics/precision(B)": 0.50843,
+      "metrics/recall(B)": 0.47635,
+      "metrics/mAP50(B)": 0.45959,
+      "metrics/mAP50-95(B)": 0.33934,
+      "val/box_loss": 1.54877,
+      "val/cls_loss": 2.28904,
+      "val/dfl_loss": 1.74035,
+      "lr/pg0": 0.000505,
+      "lr/pg1": 0.000505,
+      "lr/pg2": 0.000505
+    }
+  ],
+  "checkpoints": {
+    "best_pt": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\runs\\cardd4000\\smoke_test\\weights\\best.pt",
+    "best_exists": true,
+    "best_size_bytes": 6480426,
+    "best_sha256": "a723a78d40be064240c1d73d1be76589e0d5a810b93af4022fac7dc24a2bfce4",
+    "last_pt": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\runs\\cardd4000\\smoke_test\\weights\\last.pt",
+    "last_exists": true,
+    "last_size_bytes": 6480426,
+    "last_sha256": "ef6403541de7a9e622e6a8c9a268edccb5e25b62743816abdf71e18c7783cce0"
+  },
+  "production_isolation": {
+    "prod_model": "C:\\Users\\ansh9\\Desktop\\Claimsense Ai\\models\\phase5\\best.pt",
+    "hash_before": "90d489e46ff8521edff88d522f0feffa164ac38a53b84700594c02a69e515565",
+    "hash_after": "90d489e46ff8521edff88d522f0feffa164ac38a53b84700594c02a69e515565",
+    "untouched": true
+  }
+}

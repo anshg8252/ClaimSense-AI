@@ -1,0 +1,76 @@
+{
+  "exp": "exp04_smoke",
+  "status": "PASSED",
+  "duration_sec": 221.73,
+  "duration_min": 3.7,
+  "epochs_completed": 2,
+  "best_fitness_epoch": 2,
+  "best_map50_epoch": 2,
+  "torch_peak_alloc_mib": 1048.39,
+  "torch_peak_reserved_mib": 1596.0,
+  "gpu_smi_summary": {
+    "sample_count": 107,
+    "gpu_util_avg_pct": 51.93,
+    "gpu_util_max_pct": 85.0,
+    "smi_vram_peak_mib": 1729.0,
+    "smi_vram_total_mib": 4096.0,
+    "temp_min_c": 33.0,
+    "temp_avg_c": 62.1,
+    "temp_max_c": 77.0,
+    "power_avg_w": 47.6,
+    "power_max_w": 67.7
+  },
+  "finite_losses": true,
+  "loss_issues": [],
+  "checkpoints": {
+    "best_pt": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\runs\\cardd4000\\opt_exp04_n640_smoke\\weights\\best.pt",
+    "best_exists": true,
+    "best_size_bytes": 22492906,
+    "best_sha256": "4499a9f47b0410924ed8119c833c03acc9ef962616dbbe23cd9b2540a783b855",
+    "last_pt": "C:\\Users\\ansh9\\.gemini\\antigravity\\worktrees\\Claimsense Ai\\train_cardd_damage_model\\runs\\cardd4000\\opt_exp04_n640_smoke\\weights\\last.pt",
+    "last_exists": true,
+    "last_size_bytes": 22492906,
+    "last_sha256": "c73a0a2528d54d9fa46809a15a962ff87d82abe86f065a17be30248fb52451e9"
+  },
+  "safeguard_integrity": {
+    "baseline_640_untouched": true,
+    "prod_phase5_untouched": true
+  },
+  "val_evaluation": null,
+  "epoch_metrics": [
+    {
+      "epoch": 1.0,
+      "time": 104.572,
+      "train/box_loss": 1.75808,
+      "train/cls_loss": 2.91523,
+      "train/dfl_loss": 1.91427,
+      "metrics/precision(B)": 0.52212,
+      "metrics/recall(B)": 0.29138,
+      "metrics/mAP50(B)": 0.29645,
+      "metrics/mAP50-95(B)": 0.17114,
+      "val/box_loss": 1.91033,
+      "val/cls_loss": 3.0529,
+      "val/dfl_loss": 2.07421,
+      "lr/pg0": 0.001,
+      "lr/pg1": 0.001,
+      "lr/pg2": 0.001
+    },
+    {
+      "epoch": 2.0,
+      "time": 182.775,
+      "train/box_loss": 1.60373,
+      "train/cls_loss": 2.4829,
+      "train/dfl_loss": 1.79565,
+      "metrics/precision(B)": 0.46963,
+      "metrics/recall(B)": 0.48174,
+      "metrics/mAP50(B)": 0.45011,
+      "metrics/mAP50-95(B)": 0.31223,
+      "val/box_loss": 1.62581,
+      "val/cls_loss": 2.35774,
+      "val/dfl_loss": 1.83689,
+      "lr/pg0": 0.000505,
+      "lr/pg1": 0.000505,
+      "lr/pg2": 0.000505
+    }
+  ]
+}
