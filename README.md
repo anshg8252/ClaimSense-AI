@@ -9,7 +9,7 @@
 [![Database](https://img.shields.io/badge/Database-SQLite%203%20%7C%20WAL%20Telemetry-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![Computer Vision](https://img.shields.io/badge/Vision-Ultralytics%20YOLOv8-blueviolet)](https://github.com/ultralytics/ultralytics)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B%20%7C%20CPU%20%2F%20CUDA-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
-[![Tests](https://img.shields.io/badge/Tests-214%20Total%20%7C%20213%20Passed%20(1%20Skipped)-brightgreen)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-265%20Total%20%7C%20264%20Passed%20(1%20Skipped)-brightgreen)](tests/)
 [![Roadmap](https://img.shields.io/badge/Roadmap-Phase%2012%20Complete%20%7C%20Async%20Reliability%20%26%20Defense%20Ready-brightgreen)](#-project-roadmap)
 
 ---
@@ -189,7 +189,21 @@ The Phase 7 verification engine cross-examines evidence across all upstream modu
 
 ## 🔬 AI Model Checkpoints & Provenance
 
-### Authoritative Production Baseline
+### Staged Reconciliation Candidate (Isolated Worktree Only — Pending Promotion Approval)
+
+In the isolated reconciliation branch (`integration/exp04-final-verdict-reconciliation`), ClaimSense AI integrates:
+* **EXP-04 Vision Model:** `models/cardd4000/yolov8s_best.pt` (`YOLOv8s-CarDD`, SHA-256: `691be3124f59f17e621a4f35221c16386bb96d33b4e99a058611a24231dc8003`, trained on full CarDD-4000 at 640px).
+* **Baseline YOLOv8n Reference (CarDD-4000):** `models/cardd4000/yolov8n_best.pt` (SHA-256: `b70d917c3fb00fde5be53516f5adef1cc13d77edbfa3382fe15c26b5c679bd9e`).
+* **Final Claim Verdict Engine & Risk Assessor:** Deterministic `FraudRiskAssessor` (`LOW`/`MEDIUM`/`HIGH`) and `FinalVerdictEngine` (`ACCEPTED`, `NOT_ACCEPTED`, `MANUAL_REVIEW`), including the locked rule that `STATUS_POTENTIAL_DISCREPANCY` + `HIGH` severity routes to `MANUAL_REVIEW`, integrated with async `freeze_report` snapshot ordering and `GET/POST /api/claims/<claim_id>/verdict`.
+
+| Benchmark Scope & Split | Architecture | Precision | Recall | mAP@50 | mAP@50-95 | Notes |
+|:---|:---|---:|---:|---:|---:|:---|
+| **Historical Phase 5 (`CarDD-300` test, 45 imgs)** | YOLOv8n (`phase5/best.pt`) | 31.42% | 34.56% | 19.32% | 12.19% | Legacy small subset baseline |
+| **CarDD-4000 Validation (`val`, 810 imgs)** | Baseline YOLOv8n vs EXP-04 YOLOv8s | — | — | — | — | Used exclusively for training & model selection |
+| **Final CarDD-4000 Test (`test`, 374 imgs / 785 ann.)** | Baseline YOLOv8n (`yolov8n_best.pt`) | 73.413% | 63.872% | 69.093% | 53.637% | Full 4,000-image CarDD baseline |
+| **Final CarDD-4000 Test (`test`, 374 imgs / 785 ann.)** | **EXP-04 YOLOv8s (`yolov8s_best.pt`)** | **80.637%** | **65.506%** | **71.350%** | **56.289%** | **+7.22pp P, +2.26pp mAP@50, +2.65pp mAP@50-95** |
+
+### Authoritative Production Baseline (Unchanged in Production Checkout)
 * **Model Checkpoint:** `models/phase5/best.pt`
 * **Cryptographic SHA-256:** `90d489e46ff8521edff88d522f0feffa164ac38a53b84700594c02a69e515565`
 * **Training Lineage:** Historically trained for 1 initial epoch on CPU using the CarDD baseline dataset.
@@ -582,13 +596,17 @@ python backend/app.py
 ```
 The Flask development server will boot on `http://127.0.0.1:5001`. Database tables and required upload directories are automatically initialized on startup.
 
-#### Option B: Production WSGI Server (Phase 11)
+#### Option B: Single-Process WSGI Server (Phase 11 / Supported Prototype Runtime)
 ```powershell
-# Cross-platform runner (auto-detects Waitress on Windows, Gunicorn on Linux/macOS)
-python scripts/serve_production.py --host 127.0.0.1 --port 5001 --threads 8
+# Cross-platform runner (Waitress single process on Windows, or single-worker Gunicorn --workers 1 on Linux/macOS; --workers > 1 is rejected)
+python scripts/serve_production.py --host 127.0.0.1 --port 5001 --workers 1 --threads 8
 ```
 
-#### Option C: Production Docker Compose Deployment (Phase 11)
+> [!WARNING]
+> **Supported Async Runtime & Multi-Process Deployment Limitation:**
+> The current asynchronous claim processing queue (`backend/services/queue/manager.py`) is supported **only** in a **single application process** running the in-process **`ThreadedTaskBroker`**. Enqueue and stale-recovery coordination rely on a **process-local lock (`threading.RLock()`)**, and no database-level active-task uniqueness constraint or distributed lock is currently implemented. **Multi-process WSGI workers (e.g., Gunicorn/uWSGI with `workers > 1`) and multi-instance Redis worker deployments are NOT supported or guaranteed safe** and require a separately designed and tested distributed task-claiming and locking mechanism before multi-instance production use.
+
+#### Option C: Experimental Containerized Stack Reference (Not Multi-Process Queue Certified)
 ```bash
 # Build and run multi-container stack with Nginx edge reverse proxy
 docker compose up -d --build
@@ -625,9 +643,9 @@ python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
 **Verified Test Execution Status:**
-- **Standard Discovery (`unittest` / `pytest tests/`):** **191 tests verified &mdash; 190 passed, 1 skipped, 0 failures, 0 errors (100% pass rate)** across all 15 test modules.
-- **Repository-Wide Pytest Discovery (`pytest -q`):** **201 passed, 1 skipped, 0 failures, 0 errors** (including 10 standalone redaction script unit tests).
-- *(1 skipped test: `test_phase5_vision.py::test_gpu_tensor_execution` cleanly skipped on CPU-only workstations when CUDA GPU is unavailable).*
+- **Latest Reconciled Suite (`pytest tests/ --ignore=tests/load -v -rs`):** **265 tests collected &mdash; 264 passed, 1 skipped, 0 failures, 0 errors** (plus **14 subtests passed** inside existing `unittest.TestCase` subtest blocks, reported separately from standalone test count).
+- *(1 skipped test: `tests/test_phase5_vision.py::Phase5VisionTestSuite::test_kcm0_history_and_integrity_preserved` skipped cleanly when historical claim `CLM-20261116-KCM0` is absent from the isolated database).*
+- *(Historical Phase 10 baseline prior to Phase 12 & EXP-04 reconciliation: 191 tests verified &mdash; 190 passed, 1 skipped).*
 
 #### Automated Multi-User Concurrency & Load Testing (Phase 10 Stage 2)
 The load testing harness uses Locust to simulate authenticated multi-user workloads against an isolated test server:
@@ -739,6 +757,7 @@ Comprehensive engineering, audit, and benchmark records across all development p
 5. **Inconclusive Findings Require Human Judgment:** When evidence sources conflict or are missing, human examiners must inspect original documentation rather than assuming fraudulent intent.
 6. **Phase 9 Model Retention & Production Checkpoint Invariance:** Following extensive Phase 9 evaluation on the CarDD independent benchmark, Candidate P9-T02 demonstrated precision gains (+85.2%) but failed the zero-tolerance operational crack recall criterion (0/13 detections at $\tau=0.25$) and exhibited recall regressions on dents and scratches. In accordance with strict governance rules against aggregate metric masking, Candidate P9-T02 was rejected and the verified Phase 5 production baseline (`models/phase5/best.pt`) was officially retained.
 7. **EXP02 Model Quarantine & Inactive Trial Status:** Candidate model EXP02 is experimental and unpromoted; it does not operate in live shadow mode. Its 0.0% structural crack recall prevents its deployment for live claim determinations. The live 14-day shadow trial has not been initiated, and the background shadow worker remains completely stopped and disabled awaiting explicit human authorization.
+8. **Single-Process Async Queue Scope:** Asynchronous claim intake and retry coordination (`TaskManager._enqueue_lock`) use process-local `threading.RLock()` synchronization intended for single-process `ThreadedTaskBroker` execution only; multi-process WSGI or multi-instance Redis deployments are unsupported without a separately designed distributed locking/claiming mechanism.
 
 ---
 

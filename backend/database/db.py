@@ -80,9 +80,18 @@ def _ensure_schema_migrations(engine: Engine) -> None:
 
         if "claims" in table_names:
             claim_columns = {col["name"] for col in inspector.get_columns("claims")}
-            if "incident_location" not in claim_columns:
-                with engine.begin() as conn:
-                    conn.execute(text("ALTER TABLE claims ADD COLUMN incident_location VARCHAR(256)"))
+            claims_migrations = {
+                "incident_location": "VARCHAR(256)",
+                "final_verdict": "VARCHAR(32)",
+                "decision_reason": "TEXT",
+                "fraud_risk_level": "VARCHAR(32)",
+                "decision_timestamp": "DATETIME",
+                "verdict_details": "TEXT",
+            }
+            for col_name, ddl in claims_migrations.items():
+                if col_name not in claim_columns:
+                    with engine.begin() as conn:
+                        conn.execute(text(f"ALTER TABLE claims ADD COLUMN {col_name} {ddl}"))
 
         if "extracted_information" in table_names:
             columns = {column["name"] for column in inspector.get_columns("extracted_information")}

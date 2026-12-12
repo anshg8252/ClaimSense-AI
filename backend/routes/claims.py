@@ -21,7 +21,29 @@ from backend.database.models import (
     ClaimNLPAnalysis,
     ClaimVerificationRun,
     VerificationFinding,
+    Report,
 )
+
+
+def _to_utc_datetime(value) -> datetime | None:
+    """Parses an ISO string or normalizes a datetime object to timezone-aware UTC."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        raw = value.strip()
+        if not raw:
+            return None
+        try:
+            if raw.endswith("Z"):
+                raw = raw[:-1] + "+00:00"
+            dt = datetime.fromisoformat(raw)
+        except Exception:
+            return None
+    elif isinstance(value, datetime):
+        dt = value
+    else:
+        return None
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
 from backend.services.ocr.document_service import ingest_extracted_claim_data, process_document
 from backend.services.receipt import (
     generate_claim_receipt_pdf,
@@ -330,12 +352,22 @@ def submit_claim():
 
         logger.info(f"Successfully processed and stored claim in disk and SQLite: {claim_id}")
 
+        auto_verdict = None
+        if str(request.args.get("auto_verify", "")).lower() in ("true", "1", "yes"):
+            try:
+                auto_eval = ClaimVerificationService.evaluate_and_persist_verdict(claim_id=claim_id, force=True)
+                auto_verdict = auto_eval.get("verdict")
+            except Exception as auto_verdict_exc:
+                logger.warning(f"Optional sync auto-verdict failed for claim {claim_id}: {auto_verdict_exc}")
+
         return jsonify({
             "success": True,
             "claim_id": claim_id,
             "message": "Claim submitted successfully",
             "receipt_url": f"/api/claims/{claim_id}/receipt",
             "damage_analysis": auto_damage_analysis,
+            "verdict": auto_verdict,
+            "final_verdict": auto_verdict.get("final_verdict") if isinstance(auto_verdict, dict) else None,
             "data": {
                 "claim_id": claim_id,
                 "user_id": current_user_id,
@@ -345,6 +377,8 @@ def submit_claim():
                 "accident_date": metadata["accident_date"],
                 "claim_description": metadata["claim_description"],
                 "status": "SUBMITTED",
+                "final_verdict": auto_verdict.get("final_verdict") if isinstance(auto_verdict, dict) else None,
+                "verdict": auto_verdict,
                 "files_count": len(saved_files),
                 "created_at": metadata["created_at"],
             },
@@ -654,9 +688,39 @@ def get_claim_document_report(claim_id: str):
                 "message": "You are not authorized to access this document intelligence report.",
             }), 403
 
+        # Auto-compute verdict if verification already ran cleanly before Final Verdict existed
+        if claim.final_verdict is None and len(claim.verification_runs) > 0:
+            try:
+                ClaimVerificationService.evaluate_and_persist_verdict(claim_id=claim_id, force=False)
+                db.expire_all()
+                claim = db.query(Claim).filter_by(claim_id=claim_id).first()
+            except Exception as auto_v_err:
+                logger.warning(f"Non-fatal verdict back-fill skipped during report generation for {claim_id}: {auto_v_err}")
+
         # Check for active frozen report snapshot first (Phase 11 Hybrid Two-Tier model)
+        # Compare parsed UTC datetimes across all report-affecting evidence sources
+        # to detect stale snapshots safely when documents, images, OCR, vision, or NLP change.
         frozen = get_active_frozen_report(claim_id, report_type="VERIFICATION_AUDIT")
+        frozen_is_fresh = False
         if frozen and Path(frozen["report_path"]).exists():
+            frozen_dt = _to_utc_datetime(frozen.get("created_at"))
+            decision_dt = _to_utc_datetime(claim.decision_timestamp)
+            latest_ev_candidates = [
+                _to_utc_datetime(getattr(rec, "created_at", None))
+                for coll in (
+                    claim.documents,
+                    claim.images,
+                    claim.vehicle_damage_analyses,
+                    claim.extracted_info,
+                    claim.nlp_analyses,
+                )
+                for rec in (coll or [])
+            ]
+            latest_ev_dt = max((dt for dt in latest_ev_candidates if dt is not None), default=None)
+            is_before_decision = decision_dt is not None and (frozen_dt is None or frozen_dt < decision_dt)
+            is_before_evidence = latest_ev_dt is not None and (frozen_dt is None or frozen_dt < latest_ev_dt)
+            frozen_is_fresh = frozen_dt is not None and not is_before_decision and not is_before_evidence
+        if frozen_is_fresh:
             resp = send_file(
                 frozen["report_path"],
                 mimetype="application/pdf",
@@ -739,7 +803,8 @@ def freeze_claim_report(claim_id: str):
             claim_id=claim_id,
             user_id=user_id,
             report_type="VERIFICATION_AUDIT",
-            upload_root=current_app.config.get("REPORTS_FOLDER"),
+            upload_root=current_app.config.get("UPLOAD_FOLDER"),
+            reports_root=current_app.config.get("REPORTS_FOLDER"),
         )
         if not report_meta:
             return jsonify({
@@ -947,6 +1012,7 @@ def get_claim_receipt(claim_id: str):
             "accident_date": claim_dict.get("accident_date"),
             "claim_description": claim_dict.get("claim_description"),
             "status": claim_dict.get("status", "SUBMITTED"),
+            "final_verdict": claim_dict.get("verdict"),
             "created_at": claim_dict.get("created_at"),
             "documents": claim_dict.get("documents", []),
             "images": claim_dict.get("images", []),
@@ -1086,6 +1152,21 @@ def replace_claim_image(claim_id: str):
             created_at=datetime.now(timezone.utc),
         )
         db.add(new_img_rec)
+
+        # Invalidate any stale final verdict and mark older frozen reports SUPERSEDED
+        claim.final_verdict = None
+        claim.decision_reason = None
+        claim.fraud_risk_level = None
+        claim.decision_timestamp = None
+        claim.verdict_details = None
+        prior_active_reports = (
+            db.query(Report)
+            .filter_by(claim_id=claim_id, report_type="VERIFICATION_AUDIT", status="ACTIVE")
+            .all()
+        )
+        for rep in prior_active_reports:
+            rep.status = "SUPERSEDED"
+
         db.commit()
         new_image_id = new_img_rec.image_id
 
@@ -1514,19 +1595,24 @@ def get_vision_status():
     """Returns the operational status of the vehicle damage detection model and CarDD benchmark."""
     try:
         detector = VehicleDamageDetector.get_instance()
-        eval_metrics = get_model_evaluation_metrics()
+        eval_metrics = get_model_evaluation_metrics(model_name=detector.model_name)
         model_avail = detector.is_model_available()
         classes = detector.class_names
+        dataset_label = eval_metrics.get("dataset_short") or (
+            "CarDD-4000" if "yolov8s" in str(detector.model_name).lower() else "CarDD-300"
+        )
         return jsonify({
             "success": True,
             "status": "ready" if model_avail else "fallback_ready",
             "model_available": model_avail,
             "detection_method": detector.detection_method,
             "model_name": detector.model_name,
+            "model_architecture": getattr(detector, "model_architecture", "YOLOv8"),
             "model_version": detector.model_version,
             "model_path": str(detector.model_path) if detector.model_path else None,
             "device": detector.device,
-            "dataset": "CarDD",
+            "dataset": dataset_label,
+            "benchmark_provenance": eval_metrics.get("benchmark_provenance", "static_precomputed_test_evaluation"),
             "classes": classes,
             "evaluation_metrics": eval_metrics.get("overall_metrics"),
             "per_class_metrics": eval_metrics.get("per_class_metrics"),
@@ -1628,6 +1714,12 @@ def analyze_claim_description(claim_id: str):
             updated_at=now_utc,
         )
         db.add(analysis_rec)
+        for rep in (
+            db.query(Report)
+            .filter_by(claim_id=claim_id, report_type="VERIFICATION_AUDIT", status="ACTIVE")
+            .all()
+        ):
+            rep.status = "SUPERSEDED"
         db.commit()
 
         # Update metadata.json if present
@@ -1899,6 +1991,7 @@ def verify_claim_cross_source(claim_id: str):
             "success": True,
             "claim_id": claim_id,
             "verification": verification_result,
+            "verdict": verification_result.get("final_verdict"),
         }), 200
     except VerificationPipelineError as v_err:
         return jsonify({
@@ -1949,11 +2042,16 @@ def get_claim_verification(claim_id: str):
             }), 404
 
         latest_run = sorted(claim.verification_runs, key=lambda r: r.id)[-1]
+        verification_payload = latest_run.to_dict(include_findings=True)
+        verdict_payload = claim.get_final_verdict_dict()
+        if verdict_payload and "final_verdict" not in verification_payload:
+            verification_payload["final_verdict"] = verdict_payload
         return jsonify({
             "success": True,
             "claim_id": claim_id,
             "verified": True,
-            "verification": latest_run.to_dict(include_findings=True),
+            "verification": verification_payload,
+            "verdict": verdict_payload,
         }), 200
 
 
@@ -2017,6 +2115,7 @@ def get_claim_verification_summary(claim_id: str):
 
         latest_run = sorted(claim.verification_runs, key=lambda r: r.id)[-1]
         data = latest_run.to_dict(include_findings=False)
+        verdict_payload = claim.get_final_verdict_dict()
 
         return jsonify({
             "success": True,
@@ -2031,7 +2130,90 @@ def get_claim_verification_summary(claim_id: str):
             "critical_severity_count": data["critical_severity_count"],
             "recommendations": data["recommendations"],
             "processing_time_ms": data["processing_time_ms"],
+            "verdict": verdict_payload,
+            "final_verdict": verdict_payload.get("final_verdict") if verdict_payload else claim.final_verdict,
         }), 200
+
+
+@claims_bp.route("/claims/<claim_id>/verdict", methods=["GET"])
+def get_claim_verdict(claim_id: str):
+    """Retrieve the persisted final claim verdict and fraud risk explanation."""
+    if not is_valid_claim_id_format(claim_id):
+        return jsonify({"success": False, "error": "Invalid Claim ID format"}), 400
+
+    user_id = session.get("user_id")
+    user_role = session.get("role")
+
+    with get_db_session() as db:
+        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
+        if not claim:
+            return jsonify({"success": False, "error": "Not Found", "message": "Claim not found"}), 404
+
+        if not can_user_access_claim(claim, user_id, user_role):
+            return jsonify({
+                "success": False,
+                "error": "Unauthorized" if not user_id else "Forbidden",
+            }), 401 if not user_id else 403
+
+        verdict_payload = claim.get_final_verdict_dict()
+        return jsonify({
+            "success": True,
+            "claim_id": claim_id,
+            "has_verdict": verdict_payload is not None,
+            "final_verdict": verdict_payload.get("final_verdict") if verdict_payload else None,
+            "verdict": verdict_payload,
+        }), 200
+
+
+@claims_bp.route("/claims/<claim_id>/verdict", methods=["POST"])
+@csrf.exempt
+def evaluate_claim_verdict(claim_id: str):
+    """Evaluate (or re-evaluate) and persist the final claim verdict."""
+    if not is_valid_claim_id_format(claim_id):
+        return jsonify({"success": False, "error": "Invalid Claim ID format"}), 400
+
+    user_id = session.get("user_id")
+    user_role = session.get("role")
+
+    with get_db_session() as db:
+        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
+        if not claim:
+            return jsonify({"success": False, "error": "Not Found", "message": "Claim not found"}), 404
+
+        if not can_user_access_claim(claim, user_id, user_role):
+            return jsonify({
+                "success": False,
+                "error": "Unauthorized" if not user_id else "Forbidden",
+            }), 401 if not user_id else 403
+
+    payload = request.get_json(silent=True) or {}
+    force = bool(payload.get("force", False))
+
+    try:
+        evaluated = ClaimVerificationService.evaluate_and_persist_verdict(claim_id=claim_id, force=force)
+        verdict_payload = evaluated.get("verdict")
+        return jsonify({
+            "success": True,
+            "claim_id": claim_id,
+            "has_verdict": verdict_payload is not None,
+            "final_verdict": verdict_payload.get("final_verdict") if isinstance(verdict_payload, dict) else None,
+            "verdict": verdict_payload,
+            "verification": evaluated.get("verification"),
+        }), 200
+    except VerificationPipelineError as e:
+        logger.error(f"Final verdict evaluation error for {claim_id}: {e}")
+        return jsonify({
+            "success": False,
+            "error": "Verdict Evaluation Failed",
+            "message": str(e),
+        }), 500
+    except Exception as e:
+        logger.error(f"Unexpected final verdict evaluation error for {claim_id}: {e}", exc_info=True)
+        return jsonify({
+            "success": False,
+            "error": "Verdict Evaluation Failed",
+            "message": "Final claim verdict could not be evaluated at this time.",
+        }), 500
 
 
 @claims_bp.route("/claims/<claim_id>/status", methods=["GET"])
@@ -2108,11 +2290,34 @@ def retry_claim_task(claim_id: str):
         if not can_user_access_claim(claim, user_id, user_role):
             return jsonify({"success": False, "error": "Unauthorized" if not user_id else "Forbidden"}), 401 if not user_id else 403
 
-    task, is_new = queue_manager.enqueue_claim_task(claim_id=claim_id, user_id=user_id, sync=False)
+    task, is_new = queue_manager.enqueue_claim_task(
+        claim_id=claim_id,
+        user_id=user_id,
+        sync=False,
+        invalidate_stale_state=True,
+    )
+    task_id_val = task.task_id if hasattr(task, "task_id") else task.get("task_id")
+    task_status_val = (task.status if hasattr(task, "status") else task.get("status", "queued")).lower()
+    if is_new and task_status_val == "failed":
+        err_msg = (
+            getattr(task, "error_message", None)
+            if hasattr(task, "error_message")
+            else task.get("error_message")
+        ) or "Failed to dispatch retry task to worker queue."
+        return jsonify({
+            "success": False,
+            "error": "Enqueue Failed",
+            "claim_id": claim_id,
+            "task_id": task_id_val,
+            "status": "failed",
+            "retryable": True,
+            "message": err_msg,
+        }), 503
+
     return jsonify({
         "success": True,
         "claim_id": claim_id,
-        "task_id": task.task_id if hasattr(task, "task_id") else task.get("task_id"),
-        "status": task.status.lower() if hasattr(task, "status") else "queued",
+        "task_id": task_id_val,
+        "status": task_status_val,
         "message": "Task re-enqueued successfully",
     }), 202
