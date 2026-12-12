@@ -1,14 +1,35 @@
 """Unit tests for ClaimSense AI health endpoint."""
+import shutil
+import tempfile
 import unittest
+from pathlib import Path
+
 from backend.app import create_app
+from backend.config import Config
+from backend.database.db import close_engine
 
 
 class HealthEndpointTestCase(unittest.TestCase):
     """Test health check route and app initialization."""
 
     def setUp(self):
-        self.app = create_app()
+        self._temp_dir = Path(tempfile.mkdtemp(prefix="claimsense_health_test_"))
+        db_path = self._temp_dir / "health_test.db"
+
+        class TestConfig(Config):
+            TESTING = True
+            DATABASE_PATH = db_path
+            SQLALCHEMY_DATABASE_URI = f"sqlite:///{db_path.as_posix()}"
+            UPLOAD_FOLDER = self._temp_dir / "uploads"
+            REPORTS_FOLDER = self._temp_dir / "reports"
+            DATA_FOLDER = self._temp_dir / "data"
+
+        self.app = create_app(TestConfig)
         self.client = self.app.test_client()
+
+    def tearDown(self):
+        close_engine()
+        shutil.rmtree(self._temp_dir, ignore_errors=True)
 
     def test_health_check_status_code(self):
         """Ensure /api/health returns 200 OK."""

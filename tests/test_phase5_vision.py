@@ -254,7 +254,8 @@ class Phase5VisionTestSuite(unittest.TestCase):
             data = res.get_json()
             self.assertTrue(data["success"])
             self.assertEqual(data["status"], "ready")
-            self.assertEqual(data["model_name"], "YOLOv8n-CarDD")
+            self.assertEqual(data["model_name"], "YOLOv8s-CarDD")
+            self.assertEqual(data["model_architecture"], "YOLOv8s")
             self.assertIn("evaluation_metrics", data)
 
     def test_analyze_damage_endpoint_and_persistence(self):
@@ -939,33 +940,46 @@ class Phase5VisionTestSuite(unittest.TestCase):
             self.assertEqual(count, 1, "Thread safety must prevent duplicate analysis creation.")
 
     def test_kcm0_history_and_integrity_preserved(self):
-        """Verifies previous claim CLM-20261116-KCM0 records and YOLOv8 detections are preserved in production database."""
+        """Verifies previous claim CLM-20261116-KCM0 records and YOLOv8 detections are preserved in an isolated DB copy."""
         from sqlalchemy import create_engine
         from sqlalchemy.orm import sessionmaker
-        prod_db_path = self.repo_root / "data" / "claimsense.db"
-        if not prod_db_path.exists():
-            prod_db_path = self.repo_root / "backend" / "database" / "claimsense.db"
-        if not prod_db_path.exists():
-            self.skipTest("Production database not found.")
-        prod_engine = create_engine(f"sqlite:///{prod_db_path}")
-        ProdSession = sessionmaker(bind=prod_engine)
-        with ProdSession() as prod_db:
-            try:
+
+        candidates = [
+            self.repo_root / "backend" / "database" / "claimsense.db",
+            self.repo_root / "data" / "claimsense.db",
+        ]
+        prod_db_path = next(
+            (p for p in candidates if p.exists() and p.is_file() and p.stat().st_size > 0),
+            None,
+        )
+        if prod_db_path is None:
+            self.skipTest("Non-empty production database not found.")
+
+        temp_dir = Path(tempfile.mkdtemp(prefix="claimsense_kcm0_test_"))
+        prod_engine = None
+        try:
+            isolated_db_path = temp_dir / prod_db_path.name
+            shutil.copy2(prod_db_path, isolated_db_path)
+
+            prod_engine = create_engine(f"sqlite:///{isolated_db_path.as_posix()}")
+            ProdSession = sessionmaker(bind=prod_engine)
+            with ProdSession() as prod_db:
                 kcm0_claim = prod_db.query(Claim).filter_by(claim_id="CLM-20261116-KCM0").first()
-            except Exception:
-                self.skipTest("Claims table not available in target database.")
-                return
-            if not kcm0_claim:
-                self.skipTest("Historical claim CLM-20261116-KCM0 not present in database.")
-                return
-            analyses = prod_db.query(VehicleDamageAnalysis).filter_by(claim_id="CLM-20261116-KCM0").all()
-            self.assertGreater(len(analyses), 0)
-            latest = sorted(analyses, key=lambda a: a.id)[-1]
-            self.assertEqual(latest.analysis_status, "completed")
-            self.assertEqual(latest.detection_method, "yolov8_cardd")
-            self.assertGreater(latest.total_detections, 0)
-            detections = prod_db.query(VehicleDamageDetection).filter_by(analysis_id=latest.id).all()
-            self.assertEqual(len(detections), latest.total_detections)
+                if not kcm0_claim:
+                    self.skipTest("Historical claim CLM-20261116-KCM0 not present in database.")
+                    return
+                analyses = prod_db.query(VehicleDamageAnalysis).filter_by(claim_id="CLM-20261116-KCM0").all()
+                self.assertGreater(len(analyses), 0)
+                latest = sorted(analyses, key=lambda a: a.id)[-1]
+                self.assertEqual(latest.analysis_status, "completed")
+                self.assertEqual(latest.detection_method, "yolov8_cardd")
+                self.assertGreater(latest.total_detections, 0)
+                detections = prod_db.query(VehicleDamageDetection).filter_by(analysis_id=latest.id).all()
+                self.assertEqual(len(detections), latest.total_detections)
+        finally:
+            if prod_engine is not None:
+                prod_engine.dispose()
+            shutil.rmtree(temp_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":

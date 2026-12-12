@@ -104,11 +104,33 @@ class TestPhase11ProductionHardening(unittest.TestCase):
 
     # 1. WSGI Entrypoint Test
     def test_01_wsgi_application_entrypoint(self):
-        """Verify wsgi.py exports valid application callables."""
-        import wsgi
-        self.assertIsInstance(wsgi.app, Flask)
-        self.assertIsInstance(wsgi.application, Flask)
-        self.assertEqual(wsgi.app, wsgi.application)
+        """Verify wsgi.py exports valid application callables using isolated test DB config."""
+        import sys
+
+        orig_uri = Config.SQLALCHEMY_DATABASE_URI
+        orig_db_path = Config.DATABASE_PATH
+        orig_upload = Config.UPLOAD_FOLDER
+        orig_reports = Config.REPORTS_FOLDER
+        orig_data = Config.DATA_FOLDER
+        try:
+            Config.SQLALCHEMY_DATABASE_URI = self.test_config.SQLALCHEMY_DATABASE_URI
+            Config.DATABASE_PATH = self.test_db_path
+            Config.UPLOAD_FOLDER = self.test_uploads_dir
+            Config.REPORTS_FOLDER = self.test_reports_dir
+            Config.DATA_FOLDER = self.temp_dir
+            sys.modules.pop("wsgi", None)
+            import wsgi
+            self.assertIsInstance(wsgi.app, Flask)
+            self.assertIsInstance(wsgi.application, Flask)
+            self.assertEqual(wsgi.app, wsgi.application)
+        finally:
+            Config.SQLALCHEMY_DATABASE_URI = orig_uri
+            Config.DATABASE_PATH = orig_db_path
+            Config.UPLOAD_FOLDER = orig_upload
+            Config.REPORTS_FOLDER = orig_reports
+            Config.DATA_FOLDER = orig_data
+            sys.modules.pop("wsgi", None)
+            init_database(self.test_config.SQLALCHEMY_DATABASE_URI)
 
     # 2. Health, Live, and Ready Probes Test
     def test_02_health_endpoints_live_and_ready(self):

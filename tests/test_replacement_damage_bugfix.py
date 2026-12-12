@@ -304,7 +304,7 @@ class VehicleDamageBugfixTestSuite(unittest.TestCase):
         an_data = an_res.get_json()
         self.assertTrue(an_data["success"])
         analysis = an_data["analysis"]
-        self.assertEqual(analysis["model_name"], "YOLOv8n-CarDD")
+        self.assertEqual(analysis["model_name"], "YOLOv8s-CarDD")
         self.assertGreaterEqual(analysis["total_detections"], 1)
         self.assertGreater(analysis["highest_confidence"], 0.10)
         self.assertIn("detections", analysis)

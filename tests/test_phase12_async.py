@@ -420,11 +420,19 @@ class TestPhase12AsyncProcessing(unittest.TestCase):
 
     # 11. Worker CLI Single-Run Execution
     def test_11_worker_cli_single_run(self):
-        """Verify run_worker.py executes cleanly in single-run mode."""
+        """Verify run_worker.py executes cleanly in single-run mode against isolated test DB."""
         from scripts.run_worker import run_worker_loop
 
-        # Should execute cleanly and terminate without uncaught exceptions
-        run_worker_loop(broker_type="threaded", poll_interval=0.1, single_run=True)
+        orig_uri = Config.SQLALCHEMY_DATABASE_URI
+        orig_db_path = Config.DATABASE_PATH
+        try:
+            Config.SQLALCHEMY_DATABASE_URI = self.test_config.SQLALCHEMY_DATABASE_URI
+            Config.DATABASE_PATH = self.test_db_path
+            run_worker_loop(broker_type="threaded", poll_interval=0.1, single_run=True)
+        finally:
+            Config.SQLALCHEMY_DATABASE_URI = orig_uri
+            Config.DATABASE_PATH = orig_db_path
+            init_database(self.test_config.SQLALCHEMY_DATABASE_URI)
 
 
 if __name__ == "__main__":
