@@ -1,0 +1,117 @@
+{
+  "benchmark_type": "static_precomputed_test_evaluation",
+  "dataset": "CarDD-4000 (374 untouched test images, 785 annotations)",
+  "dataset_short": "CarDD-4000",
+  "split": "test",
+  "num_test_images": 374,
+  "num_annotations": 785,
+  "sample_count": 6,
+  "model_name": "YOLOv8s-CarDD",
+  "model_architecture": "YOLOv8s",
+  "model_weights": "models/cardd4000/yolov8s_best.pt",
+  "model_sha256": "691be3124f59f17e621a4f35221c16386bb96d33b4e99a058611a24231dc8003",
+  "device": "cuda:0",
+  "evaluation_timestamp": "2026-12-10T00:00:00Z",
+  "overall_metrics": {
+    "precision": 0.80637,
+    "recall": 0.65506,
+    "f1_score": 0.72288,
+    "map50": 0.7135,
+    "map50_95": 0.56289
+  },
+  "per_class_metrics": {
+    "dent": {
+      "precision": 0.70751,
+      "recall": 0.52275,
+      "map50": 0.55857,
+      "map50_95": 0.31762,
+      "gt_instances": 236
+    },
+    "scratch": {
+      "precision": 0.63131,
+      "recall": 0.49186,
+      "map50": 0.55067,
+      "map50_95": 0.30957,
+      "gt_instances": 307
+    },
+    "crack": {
+      "precision": 0.76083,
+      "recall": 0.4091,
+      "map50": 0.46029,
+      "map50_95": 0.24967,
+      "gt_instances": 70
+    },
+    "glass shatter": {
+      "precision": 0.92379,
+      "recall": 0.94366,
+      "map50": 0.98587,
+      "map50_95": 0.91252,
+      "gt_instances": 71
+    },
+    "lamp broken": {
+      "precision": 0.84648,
+      "recall": 0.71924,
+      "map50": 0.83833,
+      "map50_95": 0.71569,
+      "gt_instances": 69
+    },
+    "tire flat": {
+      "precision": 0.96832,
+      "recall": 0.84375,
+      "map50": 0.88725,
+      "map50_95": 0.87231,
+      "gt_instances": 32
+    }
+  },
+  "latency_metrics": {
+    "measurement_scope": "Ultralytics val pass speed on CarDD-4000 test split (374 images)",
+    "batch_size": 4,
+    "imgsz": 640,
+    "half_precision": true,
+    "preprocess_ms": 0.762,
+    "inference_ms": 7.695,
+    "postprocess_ms": 1.513,
+    "total_per_image_ms": 9.97,
+    "device": "cuda:0 (NVIDIA GeForce RTX 3050 Laptop GPU, FP16 batch=4)"
+  },
+  "batch1_latency_metrics": {
+    "measurement_scope": "Standalone batch=1 latency benchmark on CarDD-4000 test split (374 images, 10-img warmup)",
+    "batch_size": 1,
+    "imgsz": 640,
+    "conf_threshold": 0.25,
+    "iou_threshold": 0.7,
+    "half_precision": true,
+    "wall_latency_mean_ms": 41.85,
+    "wall_latency_median_ms": 38.16,
+    "wall_latency_p95_ms": 51.9,
+    "yolo_inference_mean_ms": 19.45,
+    "fps_batch1": 23.78,
+    "cuda_peak_alloc_mib": 42.42,
+    "cuda_peak_reserved_mib": 60.0,
+    "device": "cuda:0 (NVIDIA GeForce RTX 3050 Laptop GPU, FP16 batch=1)"
+  },
+  "baseline_cardd4000_test": {
+    "model_name": "YOLOv8n-CarDD (CarDD-4000 Baseline)",
+    "model_architecture": "YOLOv8n",
+    "model_sha256": "b70d917c3fb00fde5be53516f5adef1cc13d77edbfa3382fe15c26b5c679bd9e",
+    "overall_metrics": {
+      "precision": 0.73413,
+      "recall": 0.63872,
+      "map50": 0.69093,
+      "map50_95": 0.53637
+    }
+  },
+  "historical_phase5_cardd300": {
+    "dataset": "CarDD-300 (Historical 45 test images)",
+    "num_test_images": 45,
+    "model_architecture": "YOLOv8n",
+    "model_sha256": "90d489e46ff8521edff88d522f0feffa164ac38a53b84700594c02a69e515565",
+    "overall_metrics": {
+      "precision": 0.3142,
+      "recall": 0.3456,
+      "f1_score": 0.3291,
+      "map50": 0.1932,
+      "map50_95": 0.1219
+    }
+  }
+}

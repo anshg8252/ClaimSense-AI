@@ -34,6 +34,12 @@ uploads/*
 # ==========================================
 reports/*
 !reports/.gitkeep
+!reports/cardd4000/
+reports/cardd4000/*
+!reports/cardd4000/exp04_evaluation_results.json
+!reports/phase5/
+reports/phase5/*
+!reports/phase5/evaluation_results.json
 
 # ==========================================
 # MODEL WEIGHTS & CHECKPOINTS
@@ -45,6 +51,13 @@ reports/*
 *.weights
 models/*
 !models/.gitkeep
+!models/cardd4000/
+models/cardd4000/*
+!models/cardd4000/yolov8s_best.pt
+!models/cardd4000/yolov8n_best.pt
+!models/phase5/
+models/phase5/*
+!models/phase5/best.pt
 runs/**/weights/
 
 # ==========================================
@@ -55,6 +68,8 @@ datasets/FUNSD/
 datasets/SROIE/
 datasets/CarDD/
 datasets/CarDD_300/
+datasets/CarDD_4000/
+*.cache
 datasets/CarDD_Expanded_v1/
 datasets/domain_adaptation_dev/
 datasets/exp01_dataset/
@@ -82,6 +97,8 @@ runs/**/*.jpg
 runs/**/*.jpeg
 runs/**/*.png
 runs/detect/
+runs/phase9_19/
+runs/segment/
 runs/**/dataset_staging/
 runs/**/gate_o_staging/
 scratch/

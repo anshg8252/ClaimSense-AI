@@ -1,0 +1,67 @@
+{
+  "dataset": "CarDD (Car Damage Dataset)",
+  "split": "test",
+  "num_test_images": 45,
+  "sample_count": 6,
+  "model_architecture": "YOLOv8n",
+  "model_weights": "cardd_damage_yolov8n.pt",
+  "model_size_mb": 6.17,
+  "evaluation_timestamp": "2026-11-15T19:06:59Z",
+  "latency_ms": {
+    "preprocess_ms": 1.0,
+    "inference_ms": 37.44,
+    "postprocess_ms": 9.49,
+    "total_per_image_ms": 47.93
+  },
+  "overall_metrics": {
+    "precision": 0.3142,
+    "recall": 0.3456,
+    "f1_score": 0.3291,
+    "map50": 0.1932,
+    "map50_95": 0.1219
+  },
+  "per_class_metrics": {
+    "dent": {
+      "precision": 0.1306,
+      "recall": 0.3061,
+      "f1_score": 0.1831,
+      "map50": 0.116,
+      "map50_95": 0.0485
+    },
+    "scratch": {
+      "precision": 0.1106,
+      "recall": 0.1509,
+      "f1_score": 0.1277,
+      "map50": 0.0832,
+      "map50_95": 0.0244
+    },
+    "crack": {
+      "precision": 1.0,
+      "recall": 0.0,
+      "f1_score": 0.0,
+      "map50": 0.0127,
+      "map50_95": 0.0025
+    },
+    "glass shatter": {
+      "precision": 0.1507,
+      "recall": 0.4167,
+      "f1_score": 0.2213,
+      "map50": 0.3053,
+      "map50_95": 0.1822
+    },
+    "lamp broken": {
+      "precision": 0.1839,
+      "recall": 0.6,
+      "f1_score": 0.2815,
+      "map50": 0.2423,
+      "map50_95": 0.1401
+    },
+    "tire flat": {
+      "precision": 0.3091,
+      "recall": 0.6001,
+      "f1_score": 0.408,
+      "map50": 0.3996,
+      "map50_95": 0.3334
+    }
+  }
+}
