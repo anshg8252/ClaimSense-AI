@@ -5384,8 +5384,9 @@ button.btn-sidebar-collapse:hover,
     }
 }
 
+
 /* ==========================================================================
-   Final Claim Verdict Panel & Decision Badges
+   FINAL CLAIM VERDICT / DECISION ENGINE PANEL
    ========================================================================== */
 .result-card-badges {
     display: inline-flex;
@@ -5400,7 +5401,6 @@ button.btn-sidebar-collapse:hover,
     border-left: 5px solid #64748b;
     border-radius: var(--radius-md, 10px);
     padding: 16px 18px;
-    transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .final-verdict-card.verdict-accepted {

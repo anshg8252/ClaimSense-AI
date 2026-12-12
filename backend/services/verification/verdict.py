@@ -10,7 +10,8 @@ Rules:
 1. Never reject solely on a high fraud-risk score without established failures.
 2. Never accept solely on a low fraud-risk score when critical checks failed or evidence is incomplete.
 3. Missing or unavailable verification results are never counted as passed checks.
-4. MANUAL_REVIEW is the safe fallback whenever evidence is incomplete or ambiguous.
+4. Potential/uncertain discrepancies (STATUS_POTENTIAL_DISCREPANCY across ALL severities: LOW, MEDIUM, HIGH, and CRITICAL) MUST route to MANUAL_REVIEW and are never treated as confirmed failures for NOT_ACCEPTED.
+5. MANUAL_REVIEW is the safe fallback whenever evidence is incomplete or ambiguous.
 """
 
 from __future__ import annotations
@@ -119,7 +120,12 @@ class FinalVerdictEngine:
         cls,
         findings: List[Dict[str, Any]],
     ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]]]:
-        """Partitions cross-source findings into passed, failed, and inconclusive checks."""
+        """Partitions cross-source findings into passed, failed, and inconclusive checks.
+
+        Policy F-03 / Decision A: STATUS_POTENTIAL_DISCREPANCY across ALL severities
+        (LOW, MEDIUM, HIGH, and CRITICAL) must never enter failed_checks; it is
+        classified as inconclusive to enforce MANUAL_REVIEW rather than NOT_ACCEPTED.
+        """
         passed: List[Dict[str, Any]] = []
         failed: List[Dict[str, Any]] = []
         inconclusive: List[Dict[str, Any]] = []
@@ -137,16 +143,16 @@ class FinalVerdictEngine:
 
             if st == STATUS_MATCH:
                 passed.append(_make_check_item(field, expl, comparison_id=cid, severity=sev, source=src_pair))
-            elif st == STATUS_MISMATCH or sev == SEVERITY_CRITICAL or (
-                st == STATUS_POTENTIAL_DISCREPANCY and sev == SEVERITY_HIGH
-            ):
+            elif st == STATUS_POTENTIAL_DISCREPANCY:
+                # Uncertain / potential discrepancies always route to MANUAL_REVIEW, never NOT_ACCEPTED.
+                inconclusive.append(_make_check_item(field, expl, comparison_id=cid, severity=sev, source=src_pair))
+            elif st == STATUS_MISMATCH or sev == SEVERITY_CRITICAL:
                 failed.append(_make_check_item(field, expl, comparison_id=cid, severity=sev, source=src_pair))
             elif st in (
                 STATUS_MISSING_IN_SOURCE,
                 STATUS_INCONCLUSIVE,
                 STATUS_EXTRACTION_ERROR,
                 STATUS_NEEDS_REVIEW,
-                STATUS_POTENTIAL_DISCREPANCY,
                 STATUS_NOT_VISUALLY_CONFIRMED,
                 STATUS_VISUAL_ONLY_FINDING,
             ):

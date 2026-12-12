@@ -55,13 +55,26 @@ def run_worker_loop(broker_type: str = "auto", poll_interval: float = 1.0, singl
     init_database(db_uri)
 
     redis_broker = None
-    if broker_type in ("redis", "auto"):
+    effective_mode = "sqlite"
+    if broker_type == "redis":
+        effective_mode = "redis"
         redis_broker = queue_manager.redis_broker
         if redis_broker and redis_broker.is_healthy():
-            logger.info(f"Worker connected to Redis at {Config.REDIS_URL}")
+            logger.info(f"Worker connected to Redis at {Config.REDIS_URL} (strict Redis mode; SQLite polling disabled)")
         else:
-            logger.warning("Redis is unreachable or not configured. Falling back to DB-polling broker.")
-            redis_broker = None
+            logger.error("Redis broker requested (--broker redis) but Redis is unreachable; SQLite polling will NOT run.")
+    elif broker_type == "auto":
+        candidate_redis = queue_manager.redis_broker
+        if candidate_redis and candidate_redis.is_healthy():
+            redis_broker = candidate_redis
+            effective_mode = "redis"
+            logger.info(f"Worker connected to Redis at {Config.REDIS_URL} (auto resolved to Redis mode)")
+        else:
+            logger.warning("Redis is unreachable or not configured. Explicitly using SQLite DB-polling mode.")
+            effective_mode = "sqlite"
+    else:
+        effective_mode = "sqlite"
+        logger.info(f"Worker running in explicit SQLite DB-polling mode (--broker {broker_type}).")
 
     worker_id = f"worker-{os.getpid()}-{int(time.time())}"
     tasks_processed = 0
@@ -77,22 +90,32 @@ def run_worker_loop(broker_type: str = "auto", poll_interval: float = 1.0, singl
                     logger.info(f"Worker recovered {recovered} stale tasks.")
 
             task_payload = None
+            redis_checked = False
 
-            # 2. Try Redis queue if available
-            if redis_broker and redis_broker.is_healthy():
-                client = redis_broker._client
-                if client:
-                    # Non-blocking pop with short timeout
-                    raw = client.blpop(RedisTaskBroker.QUEUE_KEY, timeout=int(max(1, poll_interval)))
-                    if raw:
-                        _, val = raw
+            # 2. Strict Redis mode: never fall through to SQLite polling on empty blpop or connection errors
+            if effective_mode == "redis":
+                if redis_broker and redis_broker.is_healthy():
+                    client = redis_broker._client
+                    if client:
+                        redis_checked = True
                         try:
-                            task_payload = json.loads(val.decode("utf-8") if isinstance(val, bytes) else val)
-                        except Exception as parse_err:
-                            logger.error(f"Failed to parse Redis task JSON: {parse_err}")
+                            raw = client.blpop(RedisTaskBroker.QUEUE_KEY, timeout=int(max(1, poll_interval)))
+                            if raw:
+                                _, val = raw
+                                try:
+                                    task_payload = json.loads(val.decode("utf-8") if isinstance(val, bytes) else val)
+                                except Exception as parse_err:
+                                    logger.error(f"Failed to parse Redis task JSON: {parse_err}")
+                        except Exception as redis_err:
+                            logger.error(f"Redis blpop connection error in Redis mode: {redis_err}")
+                            redis_broker._client = None
+                    else:
+                        logger.error("Redis client handle unavailable in strict Redis mode; waiting for reconnect.")
+                else:
+                    logger.error("Redis unreachable in strict Redis mode; skipping SQLite polling.")
 
-            # 3. Fallback to SQLite task table polling
-            if not task_payload:
+            # 3. Explicit SQLite polling mode (only when effective_mode == 'sqlite')
+            elif effective_mode == "sqlite":
                 with get_db_session() as db:
                     task_record = (
                         db.query(ProcessingTask)
@@ -118,7 +141,12 @@ def run_worker_loop(broker_type: str = "auto", poll_interval: float = 1.0, singl
                     worker_id=worker_id,
                 )
                 tasks_processed += 1
-                logger.info(f"Task '{task_id}' completed with status: {result.get('status')}")
+                outcome_lbl = (
+                    result.get("status")
+                    or result.get("observed_state")
+                    or ("completed" if result.get("success") else "skipped_or_failed")
+                )
+                logger.info(f"Task '{task_id}' finished with status: {outcome_lbl}")
 
                 if single_run:
                     logger.info("Single-run flag active; exiting worker loop.")
@@ -127,7 +155,8 @@ def run_worker_loop(broker_type: str = "auto", poll_interval: float = 1.0, singl
                 if single_run:
                     logger.info("No queued tasks discovered in single-run mode; exiting.")
                     break
-                time.sleep(poll_interval)
+                if not redis_checked:
+                    time.sleep(poll_interval)
 
         except Exception as exc:
             logger.error(f"Unexpected worker loop exception: {exc}", exc_info=True)
@@ -138,7 +167,12 @@ def run_worker_loop(broker_type: str = "auto", poll_interval: float = 1.0, singl
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="ClaimSense AI Asynchronous Task Worker")
-    parser.add_argument("--broker", default="auto", choices=["auto", "redis", "threaded"], help="Task broker type")
+    parser.add_argument(
+        "--broker",
+        default="auto",
+        choices=["auto", "redis", "threaded", "sqlite"],
+        help="Task broker mode ('redis' = Redis only; 'threaded'/'sqlite' = SQLite DB polling)",
+    )
     parser.add_argument("--interval", type=float, default=1.0, help="Poll interval in seconds")
     parser.add_argument("--single-run", action="store_true", help="Process at most one job then exit")
     args = parser.parse_args()

@@ -2685,7 +2685,26 @@ function initClaimSenseApp() {
             const modelBenchmarkSubtitle = document.getElementById("model-benchmark-subtitle");
 
             if (modelBenchmarkSubtitle) {
-                modelBenchmarkSubtitle.innerHTML = "Model: <b>YOLOv8n-CarDD</b> (v1.0) &bull; Dataset: <b>CarDD-300</b> &bull; Precision: <b>31.4%</b> &bull; Recall: <b>34.6%</b> &bull; mAP@50: <b>19.3%</b> &bull; mAP@50-95: <b>12.2%</b>";
+                modelBenchmarkSubtitle.innerHTML = "Model: <b>YOLOv8s-CarDD</b> (EXP-04) &bull; Static Test Benchmark: <b>CarDD-4000</b> (374 test images) &bull; Precision: <b>80.6%</b> &bull; Recall: <b>65.5%</b> &bull; mAP@50: <b>71.4%</b> &bull; mAP@50-95: <b>56.3%</b>";
+                try {
+                    const vsRes = await fetch("/api/vision/status");
+                    if (vsRes.ok) {
+                        const vsData = await vsRes.json();
+                        const ov = vsData.evaluation_metrics || {};
+                        const fullEval = vsData.full_evaluation || {};
+                        const modelTitle = vsData.model_name || "YOLOv8s-CarDD";
+                        const versionTag = vsData.model_version ? `v${vsData.model_version}` : "EXP-04";
+                        const datasetTag = fullEval.dataset || (vsData.model_architecture === "YOLOv8s" ? "CarDD-4000 (374 test images)" : "CarDD-300");
+                        if (ov.precision != null && ov.recall != null && ov.map50 != null && ov.map50_95 != null) {
+                            modelBenchmarkSubtitle.innerHTML =
+                                `Model: <b>${escapeHtml(modelTitle)}</b> (${escapeHtml(versionTag)}) &bull; Static Test Benchmark: <b>${escapeHtml(datasetTag)}</b> &bull; ` +
+                                `Precision: <b>${(ov.precision * 100).toFixed(1)}%</b> &bull; Recall: <b>${(ov.recall * 100).toFixed(1)}%</b> &bull; ` +
+                                `mAP@50: <b>${(ov.map50 * 100).toFixed(1)}%</b> &bull; mAP@50-95: <b>${(ov.map50_95 * 100).toFixed(1)}%</b>`;
+                        }
+                    }
+                } catch {
+                    // Keep verified EXP-04 static benchmark subtitle on transient network error
+                }
             }
 
             function getPillClass(cat) {
@@ -2755,7 +2774,8 @@ function initClaimSenseApp() {
 
                     if (damageStatusBanner) {
                         damageStatusBanner.className = "damage-banner success mt-2";
-                        damageStatusBanner.textContent = `✓ AI Damage Analysis completed: ${count} damage regions localized with YOLOv8n-CarDD (Peak: ${peak.toFixed(1)}%).`;
+                        const activeModelLabel = analysis.model_name || "YOLOv8s-CarDD";
+                        damageStatusBanner.textContent = `✓ AI Damage Analysis completed: ${count} damage regions localized with ${activeModelLabel} (Peak: ${peak.toFixed(1)}%).`;
                         damageStatusBanner.style.display = "block";
                     }
                 } else {
@@ -2898,7 +2918,7 @@ function initClaimSenseApp() {
                     if (btnDamageText) btnDamageText.textContent = "Analyzing Damage...";
                     if (damageStatusBanner) {
                         damageStatusBanner.className = "damage-banner info mt-2";
-                        damageStatusBanner.textContent = "Running YOLOv8n-CarDD computer vision inference...";
+                        damageStatusBanner.textContent = "Running YOLOv8 CarDD computer vision inference...";
                         damageStatusBanner.style.display = "block";
                     }
 

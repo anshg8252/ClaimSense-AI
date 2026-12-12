@@ -1142,6 +1142,11 @@ def generate_document_intelligence_report_pdf(
     avg_conf = damage_analysis.get("average_confidence", 0.0) if (damage_analysis and not is_failed) else 0.0
     latency = damage_analysis.get("processing_time_ms", 0.0) if damage_analysis else 0.0
     model_name = damage_analysis.get("model_name", "YOLOv8n-CarDD") if damage_analysis else "YOLOv8n-CarDD"
+    model_arch_label = (
+        damage_analysis.get("model_architecture")
+        if (damage_analysis and damage_analysis.get("model_architecture"))
+        else ("YOLOv8s" if "yolov8s" in str(model_name).lower() else "YOLOv8n")
+    )
     device_name = str(damage_analysis.get("device", "CPU")).upper() if damage_analysis else "CPU"
     det_method_str = damage_analysis.get("detection_method", "yolov8_cardd") if damage_analysis else "Not executed"
 
@@ -1162,15 +1167,19 @@ def generate_document_intelligence_report_pdf(
     else:
         proc_status = "Pending (Automated vehicle damage analysis has not yet been executed for this claim)"
 
-    # Retrieve benchmark evaluation metrics with empirical provenance
-    bench_precision_str = "31.4%"
-    bench_recall_str = "34.6%"
-    bench_map50_str = "19.3%"
-    bench_map95_str = "12.2%"
+    # Retrieve benchmark evaluation metrics with empirical provenance (static pre-computed test split)
+    is_yolov8s_model = "yolov8s" in str(model_name).lower() or "yolov8s" in str(model_arch_label).lower()
+    bench_dataset_label = "CarDD-4000 (374 test images; static)" if is_yolov8s_model else "CarDD-300 (Historical 45 test images)"
+    bench_precision_str = "80.6%" if is_yolov8s_model else "31.4%"
+    bench_recall_str = "65.5%" if is_yolov8s_model else "34.6%"
+    bench_map50_str = "71.4%" if is_yolov8s_model else "19.3%"
+    bench_map95_str = "56.3%" if is_yolov8s_model else "12.2%"
     try:
         from backend.services.vision.evaluation import get_model_evaluation_metrics
-        eval_metrics_dict = get_model_evaluation_metrics()
+        eval_metrics_dict = get_model_evaluation_metrics(model_name=model_name)
         ov = eval_metrics_dict.get("overall_metrics") or {}
+        if eval_metrics_dict.get("dataset"):
+            bench_dataset_label = str(eval_metrics_dict["dataset"])
         if ov.get("precision") is not None:
             bench_precision_str = f"{ov['precision'] * 100:.1f}%"
         if ov.get("recall") is not None:
@@ -1185,7 +1194,7 @@ def generate_document_intelligence_report_pdf(
     if is_failed:
         err_msg = str(damage_analysis.get("error") or damage_analysis.get("error_message") or "Computer vision execution failed.")
         meta_rows = [
-            [Paragraph("Vision Model", meta_label), Paragraph(f"{model_name} (Ultralytics YOLOv8n)", meta_val),
+            [Paragraph("Vision Model", meta_label), Paragraph(f"{model_name} (Ultralytics {model_arch_label})", meta_val),
              Paragraph("Detection Method", meta_label), Paragraph(det_method_str, meta_val)],
             [Paragraph("Processing Status", meta_label), Paragraph(f"<b><font color='#dc2626'>{proc_status}</font></b>", meta_val),
              Paragraph("Processing Device", meta_label), Paragraph(device_name, meta_val)],
@@ -1198,7 +1207,7 @@ def generate_document_intelligence_report_pdf(
         ]
     elif is_processing:
         meta_rows = [
-            [Paragraph("Vision Model", meta_label), Paragraph(f"{model_name} (Ultralytics YOLOv8n)", meta_val),
+            [Paragraph("Vision Model", meta_label), Paragraph(f"{model_name} (Ultralytics {model_arch_label})", meta_val),
              Paragraph("Detection Method", meta_label), Paragraph("YOLOv8 CarDD (In Progress)", meta_val)],
             [Paragraph("Processing Status", meta_label), Paragraph(f"<b><font color='#d97706'>{proc_status}</font></b>", meta_val),
              Paragraph("Processing Device", meta_label), Paragraph(device_name, meta_val)],
@@ -1207,7 +1216,7 @@ def generate_document_intelligence_report_pdf(
             [Paragraph("Peak Confidence", meta_label), Paragraph("—", meta_val),
              Paragraph("Average Confidence", meta_label), Paragraph("—", meta_val)],
             [Paragraph("Detected Damage Classes", meta_label), Paragraph("Processing...", meta_val),
-             Paragraph("Dataset Name", meta_label), Paragraph("CarDD (Car Damage Dataset)", meta_val)],
+             Paragraph("Dataset Name", meta_label), Paragraph(safe_xml(bench_dataset_label), meta_val)],
             [Paragraph("CarDD Test Precision / Recall", meta_label), Paragraph(f"{bench_precision_str} / {bench_recall_str}", meta_val),
              Paragraph("CarDD Test mAP@50 / mAP@50-95", meta_label), Paragraph(f"{bench_map50_str} / {bench_map95_str}", meta_val)],
         ]
@@ -1226,7 +1235,7 @@ def generate_document_intelligence_report_pdf(
         ]
     elif damage_analysis:
         meta_rows = [
-            [Paragraph("Vision Model", meta_label), Paragraph(f"{model_name} (Ultralytics YOLOv8n)", meta_val),
+            [Paragraph("Vision Model", meta_label), Paragraph(f"{model_name} (Ultralytics {model_arch_label})", meta_val),
              Paragraph("Detection Method", meta_label), Paragraph("YOLOv8 fine-tuned on CarDD" if "yolo" in det_method_str.lower() else det_method_str, meta_val)],
             [Paragraph("Processing Status", meta_label), Paragraph(f"<b>{proc_status}</b>", meta_val),
              Paragraph("Processing Device", meta_label), Paragraph(device_name, meta_val)],
@@ -1235,14 +1244,14 @@ def generate_document_intelligence_report_pdf(
             [Paragraph("Peak Confidence", meta_label), Paragraph(f"{peak_conf * 100:.1f}%" if peak_conf else "—", meta_val),
              Paragraph("Average Confidence", meta_label), Paragraph(f"{avg_conf * 100:.1f}%" if avg_conf else "—", meta_val)],
             [Paragraph("Detected Damage Classes", meta_label), Paragraph(cats_str, meta_val),
-             Paragraph("Dataset Name", meta_label), Paragraph("CarDD (Car Damage Dataset)", meta_val)],
+             Paragraph("Dataset Name", meta_label), Paragraph(safe_xml(bench_dataset_label), meta_val)],
             [Paragraph("CarDD Test Precision / Recall", meta_label), Paragraph(f"{bench_precision_str} / {bench_recall_str}", meta_val),
              Paragraph("CarDD Test mAP@50 / mAP@50-95", meta_label), Paragraph(f"{bench_map50_str} / {bench_map95_str}", meta_val)],
         ]
     else:
         status_color = "#d97706" if proc_status.startswith("Awaiting") else "#475569"
         meta_rows = [
-            [Paragraph("Vision Model", meta_label), Paragraph(f"{model_name} (Ultralytics YOLOv8n)", meta_val),
+            [Paragraph("Vision Model", meta_label), Paragraph(f"{model_name} (Ultralytics {model_arch_label})", meta_val),
              Paragraph("Detection Method", meta_label), Paragraph("Not executed", meta_val)],
             [Paragraph("Processing Status", meta_label), Paragraph(f"<b><font color='{status_color}'>{proc_status}</font></b>", meta_val),
              Paragraph("Processing Device", meta_label), Paragraph(device_name, meta_val)],
@@ -1251,7 +1260,7 @@ def generate_document_intelligence_report_pdf(
             [Paragraph("Peak Confidence", meta_label), Paragraph("—", meta_val),
              Paragraph("Average Confidence", meta_label), Paragraph("—", meta_val)],
             [Paragraph("Detected Damage Classes", meta_label), Paragraph("Not analyzed", meta_val),
-             Paragraph("Dataset Name", meta_label), Paragraph("CarDD (Car Damage Dataset)", meta_val)],
+             Paragraph("Dataset Name", meta_label), Paragraph(safe_xml(bench_dataset_label), meta_val)],
             [Paragraph("CarDD Test Precision / Recall", meta_label), Paragraph(f"{bench_precision_str} / {bench_recall_str}", meta_val),
              Paragraph("CarDD Test mAP@50 / mAP@50-95", meta_label), Paragraph(f"{bench_map50_str} / {bench_map95_str}", meta_val)],
         ]
@@ -1764,17 +1773,29 @@ def generate_document_intelligence_report_pdf(
     error_messages = sorted({str(row.get("error_message") or "").strip() for row in standardized if row.get("error_message")})
     evaluation_notes = sorted({str(row.get("evaluation_metadata") or "").strip() for row in standardized if row.get("evaluation_metadata")})
 
-    model_eval_summary = "CarDD-300 Test Split Benchmark (YOLOv8n): Precision=31.4%, Recall=34.6%, F1=32.9%, mAP@50=19.3%, mAP@50-95=12.2% across 45 test images."
+    if is_yolov8s_model:
+        model_eval_summary = (
+            "CarDD-4000 Static Test Split Benchmark (YOLOv8s EXP-04, 374 test images / 785 annotations): "
+            "Precision=80.6%, Recall=65.5%, F1=72.3%, mAP@50=71.4%, mAP@50-95=56.3% "
+            "(vs Baseline YOLOv8n: P=73.4%, R=63.9%, mAP@50=69.1%, mAP@50-95=53.6%)."
+        )
+    else:
+        model_eval_summary = (
+            "Historical Phase 5 CarDD-300 Test Split Benchmark (YOLOv8n, 45 test images): "
+            "Precision=31.4%, Recall=34.6%, F1=32.9%, mAP@50=19.3%, mAP@50-95=12.2%."
+        )
     try:
         from backend.services.vision.evaluation import get_model_evaluation_metrics
-        eval_dict = get_model_evaluation_metrics()
+        eval_dict = get_model_evaluation_metrics(model_name=model_name)
         ov = eval_dict.get("overall_metrics", {})
         if ov:
+            eval_scope = eval_dict.get("dataset", "CarDD Static Benchmark")
+            num_imgs = eval_dict.get("num_test_images", 374 if is_yolov8s_model else 45)
             model_eval_summary = (
-                f"CarDD-300 Empirical Benchmark ({eval_dict.get('num_test_images', 45)} untouched test images): "
-                f"Precision={ov.get('precision', 0.3142)*100:.1f}%, Recall={ov.get('recall', 0.3456)*100:.1f}%, "
-                f"F1-Score={ov.get('f1_score', 0.3291)*100:.1f}%, mAP@50={ov.get('map50', 0.1932)*100:.1f}%, "
-                f"mAP@50-95={ov.get('map50_95', 0.1219)*100:.1f}% on {eval_dict.get('device', 'cpu').upper()}."
+                f"{eval_scope} (Static Test Split, {num_imgs} images): "
+                f"Precision={ov.get('precision', 0.0)*100:.1f}%, Recall={ov.get('recall', 0.0)*100:.1f}%, "
+                f"F1-Score={ov.get('f1_score', 0.0)*100:.1f}%, mAP@50={ov.get('map50', 0.0)*100:.1f}%, "
+                f"mAP@50-95={ov.get('map50_95', 0.0)*100:.1f}% on {eval_dict.get('device', 'cpu').upper()}."
             )
     except Exception:
         pass
@@ -2247,6 +2268,7 @@ def freeze_report(
     user_id: Optional[int] = None,
     report_type: str = "VERIFICATION_AUDIT",
     upload_root: str | os.PathLike[str] | None = None,
+    reports_root: str | os.PathLike[str] | None = None,
 ) -> Optional[Dict[str, Any]]:
     """Generates the official Consolidated Verification Report, calculates its SHA-256 hash,
     saves the PDF to disk, and records an immutable snapshot in the reports table.
@@ -2254,8 +2276,22 @@ def freeze_report(
     Conforms to Phase 10 Stage 2 ADR and Phase 11 Report Snapshot Persistence.
     """
     import hashlib
+    from backend.config import Config
     from backend.database.db import get_db_session
     from backend.database.models import Claim, ExtractedInformation, Report
+
+    resolved_upload_root = (
+        Path(upload_root)
+        if (upload_root is not None and reports_root is not None)
+        else Path(Config.UPLOAD_FOLDER)
+    )
+    if reports_root is not None:
+        resolved_reports_root = Path(reports_root)
+    elif upload_root is not None:
+        # Backward compatibility: legacy callers passed destination reports dir via upload_root
+        resolved_reports_root = Path(upload_root)
+    else:
+        resolved_reports_root = Path(Config.REPORTS_FOLDER)
 
     with get_db_session() as db:
         claim = db.query(Claim).filter_by(claim_id=claim_id).first()
@@ -2273,15 +2309,14 @@ def freeze_report(
         pdf_bytes = generate_document_intelligence_report_pdf(
             claim_dict,
             extracted_rows,
-            upload_root=upload_root,
+            upload_root=resolved_upload_root,
         )
 
         file_hash = hashlib.sha256(pdf_bytes).hexdigest()
         file_size = len(pdf_bytes)
 
-        # Determine target persistence path
-        root = Path(upload_root or (Path(__file__).resolve().parent.parent.parent / "reports"))
-        claim_report_dir = root / claim_id
+        # Determine target persistence path in dedicated reports directory
+        claim_report_dir = resolved_reports_root / claim_id
         claim_report_dir.mkdir(parents=True, exist_ok=True)
         timestamp_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         filename = f"{report_type.lower()}_{timestamp_str}_{file_hash[:8]}.pdf"

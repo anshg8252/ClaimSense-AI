@@ -57,5 +57,5 @@ EXPOSE 5001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD curl -f http://127.0.0.1:5001/api/health || exit 1
 
-# Launch production WSGI runner
-CMD ["python", "scripts/serve_production.py", "--host", "0.0.0.0", "--port", "5001", "--server", "auto"]
+# Launch single-process WSGI runner (--workers 1 enforced for prototype queue safety)
+CMD ["python", "scripts/serve_production.py", "--host", "0.0.0.0", "--port", "5001", "--workers", "1", "--server", "auto"]

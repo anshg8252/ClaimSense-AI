@@ -18,7 +18,18 @@ from backend.config import Config
 
 
 def run_server(host: str, port: int, threads: int = 2, workers: int = 1, server_type: str = "auto"):
-    """Starts the production WSGI server."""
+    """Starts the single-process WSGI server.
+
+    ClaimSense AI requires a single application process (workers=1) because
+    asynchronous enqueue and recovery coordination rely on process-local locking.
+    Multi-worker configurations (workers > 1) are rejected explicitly.
+    """
+    if workers != 1:
+        raise ValueError(
+            f"Unsupported worker count (--workers {workers}): ClaimSense AI currently supports "
+            "only a single application process (--workers 1) with ThreadedTaskBroker."
+        )
+
     os_name = platform.system().lower()
     selected_server = server_type.lower()
 
@@ -77,7 +88,12 @@ def main():
     parser.add_argument("--host", type=str, default=os.getenv("HOST", "127.0.0.1"), help="Binding host")
     parser.add_argument("--port", type=int, default=int(os.getenv("PORT", 5001)), help="Binding port")
     parser.add_argument("--threads", type=int, default=8, help="Worker thread count (Waitress/Gunicorn)")
-    parser.add_argument("--workers", type=int, default=4, help="Process worker count (Gunicorn)")
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="Process worker count (must remain 1; >1 is unsupported for process-local async queue)",
+    )
     parser.add_argument(
         "--server",
         type=str,
@@ -87,13 +103,17 @@ def main():
     )
 
     args = parser.parse_args()
-    run_server(
-        host=args.host,
-        port=args.port,
-        threads=args.threads,
-        workers=args.workers,
-        server_type=args.server,
-    )
+    try:
+        run_server(
+            host=args.host,
+            port=args.port,
+            threads=args.threads,
+            workers=args.workers,
+            server_type=args.server,
+        )
+    except ValueError as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        sys.exit(2)
 
 
 if __name__ == "__main__":

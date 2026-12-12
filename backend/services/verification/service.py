@@ -14,6 +14,7 @@ from backend.database.models import (
     ClaimNLPAnalysis,
     ClaimVerificationRun,
     ExtractedInformation,
+    Report,
     RiskAssessment,
     VehicleDamageAnalysis,
     VerificationFinding,
@@ -559,6 +560,34 @@ class ClaimVerificationService:
             "processing_time_ms": processing_time_ms,
         }
 
+    @staticmethod
+    def _to_utc_dt(dt_val: Optional[datetime]) -> Optional[datetime]:
+        if dt_val is None:
+            return None
+        return dt_val.replace(tzinfo=timezone.utc) if dt_val.tzinfo is None else dt_val.astimezone(timezone.utc)
+
+    @classmethod
+    def _has_newer_evidence(cls, claim: Claim, latest_run: ClaimVerificationRun) -> bool:
+        """Returns True if any evidence, OCR, vision, or NLP artifact was created after latest_run."""
+        run_ts = cls._to_utc_dt(getattr(latest_run, "created_at", None))
+        if run_ts is None:
+            return True
+
+        timestamps: List[datetime] = []
+        for coll in (
+            claim.documents,
+            claim.images,
+            claim.extracted_info,
+            claim.vehicle_damage_analyses,
+            claim.nlp_analyses,
+        ):
+            for rec in coll or []:
+                ts = cls._to_utc_dt(getattr(rec, "created_at", None))
+                if ts is not None:
+                    timestamps.append(ts)
+
+        return any(ts > run_ts for ts in timestamps)
+
     @classmethod
     def verify_claim(cls, claim_id: str, force: bool = False) -> Dict[str, Any]:
         """Loads claim data from database, executes verification across pipeline stages, and persists run records."""
@@ -587,16 +616,22 @@ class ClaimVerificationService:
                         retryable=False,
                     )
 
-                # Idempotency check: reuse existing run if force is False and verdict is already persisted
+                # Idempotency check: reuse existing run only when force is False, verdict exists,
+                # and no newer evidence (images, vision runs, OCR, documents, NLP) has arrived since latest_run.
                 if not force and claim.verification_runs and claim.final_verdict:
                     latest_run = sorted(claim.verification_runs, key=lambda r: r.id)[-1]
-                    logger.info(f"Reusing existing verification run ID {latest_run.id} for {claim_id}")
-                    run_payload = latest_run.to_dict(include_findings=True)
-                    run_payload["final_verdict"] = claim.get_final_verdict_dict()
-                    if claim.risk_assessments:
-                        latest_risk = sorted(claim.risk_assessments, key=lambda r: r.id)[-1]
-                        run_payload["risk_assessment"] = latest_risk.to_dict()
-                    return run_payload
+                    if not cls._has_newer_evidence(claim, latest_run):
+                        logger.info(f"Reusing existing verification run ID {latest_run.id} for {claim_id}")
+                        run_payload = latest_run.to_dict(include_findings=True)
+                        run_payload["final_verdict"] = claim.get_final_verdict_dict()
+                        if claim.risk_assessments:
+                            latest_risk = sorted(claim.risk_assessments, key=lambda r: r.id)[-1]
+                            run_payload["risk_assessment"] = latest_risk.to_dict()
+                        return run_payload
+                    logger.info(
+                        f"Newer evidence detected since verification run ID {latest_run.id} for {claim_id}; "
+                        "re-evaluating against latest evidence."
+                    )
 
                 claim_record = claim.to_dict(include_evidence=True)
 
@@ -705,6 +740,7 @@ class ClaimVerificationService:
                     db.add(finding)
 
                 # Stage 7: Deterministic Fraud-Risk Assessment & Final Claim Verdict
+                current_stage = "risk_and_final_verdict"
                 risk_result = FraudRiskAssessor.assess(
                     findings=result.get("findings", []),
                     summary_metrics=result,
@@ -744,6 +780,15 @@ class ClaimVerificationService:
                     "risk_reasons": verdict_result.get("risk_reasons", []),
                     "decision_timestamp": verdict_result.get("decision_timestamp"),
                 })
+
+                # Supersede any prior active frozen audit report snapshots generated before this verdict
+                prior_active_reports = (
+                    db.query(Report)
+                    .filter_by(claim_id=claim_id, report_type="VERIFICATION_AUDIT", status="ACTIVE")
+                    .all()
+                )
+                for rep in prior_active_reports:
+                    rep.status = "SUPERSEDED"
 
                 db.commit()
                 logger.info(
