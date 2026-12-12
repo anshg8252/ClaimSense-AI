@@ -78,9 +78,22 @@ def readiness_probe():
         details["storage_error"] = str(exc)
 
     # 3. Model Weight Checkpoint
-    model_path = Path(current_app.config.get("BASE_DIR", ".")) / "models" / "phase5" / "best.pt"
-    checks["ml_model_present"] = model_path.exists()
-    details["model_checkpoint"] = "verified" if model_path.exists() else "missing"
+    base_dir = Path(current_app.config.get("BASE_DIR", "."))
+    configured_rel = str(current_app.config.get("DAMAGE_MODEL_PATH", "models/phase5/best.pt")).strip()
+    configured_path = Path(configured_rel)
+    if not configured_path.is_absolute():
+        configured_path = base_dir / configured_path
+    fallback_phase5_path = base_dir / "models" / "phase5" / "best.pt"
+    active_model_path = configured_path if configured_path.exists() else (
+        fallback_phase5_path if fallback_phase5_path.exists() else None
+    )
+    checks["ml_model_present"] = active_model_path is not None
+    details["model_checkpoint"] = "verified" if checks["ml_model_present"] else "missing"
+    details["active_model_path"] = (
+        str(active_model_path.relative_to(base_dir))
+        if active_model_path and active_model_path.is_relative_to(base_dir)
+        else (str(active_model_path) if active_model_path else configured_rel)
+    )
 
     # 4. Asynchronous Task Broker Availability
     try:

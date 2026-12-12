@@ -1,4 +1,4 @@
-"""Evaluation summary and metrics reader for Phase 5 CarDD vehicle damage model."""
+"""Evaluation summary and metrics reader for ClaimSense CarDD vehicle damage models."""
 
 import json
 from pathlib import Path
@@ -9,13 +9,27 @@ from backend.utils.logger import setup_logger
 logger = setup_logger("claimsense.vision.evaluation")
 
 
-def get_model_evaluation_metrics() -> Dict[str, Any]:
-    """Reads empirical CarDD evaluation results from the reports directory."""
+def get_model_evaluation_metrics(model_name: Optional[str] = None) -> Dict[str, Any]:
+    """Reads empirical CarDD evaluation results from the reports directory.
+
+    Args:
+        model_name: Optional active model identifier (e.g. 'YOLOv8s-CarDD' or
+            'YOLOv8n-CarDD'). When omitted, returns the historical Phase 5
+            CarDD-300 report for backward compatibility with legacy tests.
+    """
     repo_root = Path(__file__).resolve().parents[3]
-    candidate_paths = [
-        repo_root / "reports" / "phase5" / "evaluation_results.json",
-        repo_root / "reports" / "vehicle_damage" / "evaluation_results.json",
-    ]
+    is_yolov8s = bool(model_name and ("yolov8s" in str(model_name).lower() or "exp04" in str(model_name).lower()))
+
+    if is_yolov8s:
+        candidate_paths = [
+            repo_root / "reports" / "cardd4000" / "exp04_evaluation_results.json",
+            repo_root / "reports" / "phase5" / "evaluation_results.json",
+        ]
+    else:
+        candidate_paths = [
+            repo_root / "reports" / "phase5" / "evaluation_results.json",
+            repo_root / "reports" / "vehicle_damage" / "evaluation_results.json",
+        ]
 
     json_path = None
     for p in candidate_paths:
@@ -34,6 +48,10 @@ def get_model_evaluation_metrics() -> Dict[str, Any]:
         with open(json_path, "r", encoding="utf-8") as f:
             data = json.load(f)
         data["status"] = "evaluated"
+        data.setdefault(
+            "benchmark_provenance",
+            "static_precomputed_test_evaluation" if is_yolov8s else "historical_phase5_cardd300_test_evaluation",
+        )
         return data
     except Exception as exc:
         logger.error(f"Error reading evaluation results from {json_path}: {exc}")

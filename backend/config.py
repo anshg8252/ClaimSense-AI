@@ -110,10 +110,17 @@ class Config:
     LLM_PROVIDER = os.getenv("LLM_PROVIDER", "mock")
     LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 
+    # Phase 5 / Vehicle Damage Detection Model Configuration
+    DAMAGE_MODEL_PATH = os.getenv("DAMAGE_MODEL_PATH", "models/cardd4000/yolov8s_best.pt").strip()
+    DAMAGE_MODEL_DEVICE = os.getenv("DAMAGE_MODEL_DEVICE", "cpu").strip() or "cpu"
+
     # Phase 12: Asynchronous Task Queue & Worker Configuration
+    # Runtime constraint: Supported async execution uses a single application process
+    # with ThreadedTaskBroker; enqueue coordination relies on process-local locking
+    # (threading.RLock) and is not safe for multi-process or distributed Redis workers.
     REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0").strip()
     ASYNC_PROCESSING_ENABLED = os.getenv("ASYNC_PROCESSING_ENABLED", "false").strip().lower() in ("true", "1", "yes")
-    QUEUE_BROKER_TYPE = os.getenv("QUEUE_BROKER_TYPE", "auto").strip().lower()  # auto, redis, threaded
+    QUEUE_BROKER_TYPE = os.getenv("QUEUE_BROKER_TYPE", "auto").strip().lower()  # auto, redis, threaded (single-process prototype)
     try:
         TASK_MAX_RETRIES = int(os.getenv("TASK_MAX_RETRIES", "3"))
     except (ValueError, TypeError):

@@ -14,6 +14,7 @@ except (ImportError, Exception):
     YOLO = None
     ULTRALYTICS_AVAILABLE = False
 
+from backend.config import Config
 from backend.services.vision.preprocessing import (
     load_and_preprocess_image,
     assess_image_quality,
@@ -88,11 +89,21 @@ class VehicleDamageDetector:
 
     _instance: Optional["VehicleDamageDetector"] = None
 
-    def __init__(self, model_path: Optional[Union[str, Path]] = None):
+    def __init__(
+        self,
+        model_path: Optional[Union[str, Path]] = None,
+        device: Optional[str] = None,
+    ):
         self.model_path = self._resolve_model_path(model_path)
-        self.device = "cpu"
+        self.device = (
+            device
+            if device is not None
+            else (os.environ.get("DAMAGE_MODEL_DEVICE") or getattr(Config, "DAMAGE_MODEL_DEVICE", "cpu")).strip()
+            or "cpu"
+        )
         self.model = None
         self.model_loaded = False
+        self.model_architecture = "OpenCV-Fallback"
 
         if ULTRALYTICS_AVAILABLE and YOLO is not None and self.model_path and self.model_path.exists():
             try:
@@ -100,14 +111,23 @@ class VehicleDamageDetector:
                 self.model = YOLO(str(self.model_path))
                 # Validate model classes match expected CarDD categories
                 names = getattr(self.model, "names", {})
-                if isinstance(names, (list, dict)) and len(names) == 6:
-                    self.model_name = "YOLOv8n-CarDD"
+                normalized_names = (
+                    {int(k): str(v) for k, v in names.items()}
+                    if isinstance(names, dict)
+                    else ({i: str(v) for i, v in enumerate(names)} if isinstance(names, list) else {})
+                )
+                if normalized_names == CARDD_CLASS_NAMES:
+                    self.model_name, self.model_architecture = self._infer_model_identity(self.model, self.model_path)
                     self.model_version = "v1.0"
                     self.detection_method = "yolov8_cardd"
                     self.model_loaded = True
-                    logger.info("YOLOv8 model checkpoint verified with 6 CarDD categories.")
+                    logger.info(
+                        f"YOLOv8 model checkpoint verified ({self.model_name}, arch={self.model_architecture}) with 6 CarDD categories."
+                    )
                 else:
-                    logger.warning(f"Model class mismatch ({len(names)} classes). Reverting to fallback.")
+                    logger.warning(
+                        f"Model class mismatch (got {normalized_names}, expected {CARDD_CLASS_NAMES}). Reverting to fallback."
+                    )
                     self.model = _OpenCVFallbackModelWrapper()
                     self.model_name = "OpenCV-Vision-Fallback"
                     self.model_version = "cv2-fallback-v1.0"
@@ -162,16 +182,68 @@ class VehicleDamageDetector:
         return cls._instance
 
     @staticmethod
+    def _infer_model_identity(model_obj: Any, model_path: Optional[Path]) -> Tuple[str, str]:
+        """Infers the exact YOLOv8 variant ('YOLOv8s-CarDD', 'YOLOv8n-CarDD', etc.) from loaded checkpoint."""
+        hints: List[str] = []
+        if model_path is not None:
+            hints.append(model_path.name.lower())
+
+        ckpt = getattr(model_obj, "ckpt", None)
+        if isinstance(ckpt, dict):
+            targs = ckpt.get("train_args")
+            if isinstance(targs, dict) and targs.get("model"):
+                hints.append(str(targs["model"]).lower())
+
+        inner_model = getattr(model_obj, "model", None)
+        yaml_cfg = getattr(inner_model, "yaml", None)
+        if isinstance(yaml_cfg, dict) and yaml_cfg.get("yaml_file"):
+            hints.append(str(yaml_cfg["yaml_file"]).lower())
+
+        joined = " ".join(hints)
+        if "yolov8s" in joined:
+            return "YOLOv8s-CarDD", "YOLOv8s"
+        if "yolov8n" in joined:
+            return "YOLOv8n-CarDD", "YOLOv8n"
+        if "yolov8m" in joined:
+            return "YOLOv8m-CarDD", "YOLOv8m"
+
+        if inner_model is not None and hasattr(inner_model, "parameters"):
+            try:
+                param_count = sum(p.numel() for p in inner_model.parameters())
+                if 8_000_000 <= param_count <= 18_000_000:
+                    return "YOLOv8s-CarDD", "YOLOv8s"
+                if param_count < 8_000_000:
+                    return "YOLOv8n-CarDD", "YOLOv8n"
+            except Exception:
+                pass
+
+        return "YOLOv8-CarDD", "YOLOv8"
+
+    @staticmethod
     def _resolve_model_path(candidate_path: Optional[Union[str, Path]] = None) -> Optional[Path]:
-        """Finds the trained CarDD weights checkpoint, checking standard project locations."""
+        """Finds the trained CarDD weights checkpoint, checking configured and standard project locations."""
+        base_dir = Path(getattr(Config, "BASE_DIR", Path(__file__).resolve().parents[3])).resolve()
+
         if candidate_path:
             p = Path(candidate_path)
-            if p.exists():
-                return p
+            if p.is_absolute():
+                if p.exists():
+                    return p.resolve()
+            else:
+                if (base_dir / p).exists():
+                    return (base_dir / p).resolve()
+                if p.exists():
+                    return p.resolve()
 
-        # Search candidates in repository
-        base_dir = Path(__file__).resolve().parents[3]
-        candidates = [
+        configured = (os.environ.get("DAMAGE_MODEL_PATH") or getattr(Config, "DAMAGE_MODEL_PATH", "")).strip()
+        candidates: List[Path] = []
+        if configured:
+            cfg_path = Path(configured)
+            candidates.append(cfg_path if cfg_path.is_absolute() else base_dir / cfg_path)
+
+        candidates.extend([
+            base_dir / "models" / "cardd4000" / "yolov8s_best.pt",
+            base_dir / "models" / "cardd4000" / "yolov8n_best.pt",
             base_dir / "models" / "phase5" / "best.pt",
             base_dir / "models" / "vehicle_damage" / "best.pt",
             base_dir / "models" / "runs" / "cardd_damage" / "weights" / "best.pt",
@@ -180,10 +252,10 @@ class VehicleDamageDetector:
             base_dir / "models" / "phase5" / "last.pt",
             base_dir / "models" / "vehicle_damage" / "last.pt",
             base_dir / "yolov8n.pt",
-        ]
+        ])
         for candidate in candidates:
             if candidate.exists():
-                return candidate
+                return candidate.resolve()
 
         return None
 
@@ -216,7 +288,6 @@ class VehicleDamageDetector:
 
         elif isinstance(conf_threshold, dict):
             if not conf_threshold:
-                # Empty dictionary falls back to default scalar
                 effective = {int(cid): float(default_fallback) for cid in names_dict.keys()}
                 return float(default_fallback), effective, True
 
@@ -263,8 +334,8 @@ class VehicleDamageDetector:
     ) -> Dict[str, Any]:
         """Runs damage detection on the given image.
 
-        Supports backward-compatible scalar confidence thresholds and granular per-class
-        confidence threshold dictionaries (e.g. {'dent': 0.18, 'scratch': 0.28, ...}).
+        Supports backward-compatible scalar confidence thresholds (default 0.15 for EXP-04)
+        and opt-in Phase 9.20 per-class confidence threshold dictionaries.
 
         If YOLO model is loaded and force_opencv_fallback is False, executes YOLO inference.
         Otherwise executes graceful OpenCV structural/contour analysis without fabricating damage classes.
@@ -275,10 +346,8 @@ class VehicleDamageDetector:
 
         start_time = time.perf_counter()
 
-        # Resolve threshold mode and per-class targets
+        # Resolve threshold mode (scalar 0.15 by default; opt-in per-class dict preserved for Phase 9.20)
         base_predict_conf, effective_thresholds, is_per_class = self._resolve_conf_thresholds(conf_threshold)
-
-        # Effective threshold mapping with class names for readable inspection
         named_effective_thresholds = {
             self.class_names.get(cid, f"cls_{cid}"): thresh
             for cid, thresh in effective_thresholds.items()
@@ -317,10 +386,10 @@ class VehicleDamageDetector:
                         cls_id = int(box.cls[0].item())
                         conf = float(box.conf[0].item())
 
-                        # Per-class threshold gate
-                        required_threshold = effective_thresholds.get(cls_id, 0.15)
-                        if conf < required_threshold:
-                            continue
+                        if is_per_class:
+                            required_threshold = effective_thresholds.get(cls_id, 0.15)
+                            if conf < required_threshold:
+                                continue
 
                         raw_xyxy = box.xyxy[0].tolist() if hasattr(box.xyxy[0], "tolist") else box.xyxy[0]
                         xyxy = [float(v) for v in raw_xyxy]
@@ -360,14 +429,9 @@ class VehicleDamageDetector:
 
             distinct_categories = sorted(list({d["category"] for d in detections}))
 
-            # Effective threshold mapping with class names for readable inspection
-            named_effective_thresholds = {
-                self.class_names.get(cid, f"cls_{cid}"): thresh
-                for cid, thresh in effective_thresholds.items()
-            }
-
             return {
                 "model_name": self.model_name,
+                "model_architecture": self.model_architecture,
                 "model_version": self.model_version,
                 "model_available": True,
                 "detection_method": "yolov8_cardd",
@@ -430,6 +494,7 @@ class VehicleDamageDetector:
 
         return {
             "model_name": "OpenCV-Vision-Fallback",
+            "model_architecture": self.model_architecture,
             "model_version": "cv2-fallback-v1.0",
             "model_available": False,
             "detection_method": "opencv_traditional_cv",
