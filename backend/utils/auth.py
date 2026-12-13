@@ -25,12 +25,28 @@ def get_current_user() -> Optional[Dict[str, Any]]:
     return None
 
 
+def resolve_active_session_user(db):
+    """Resolve and verify the currently authenticated active User from the database.
+
+    If the session has no user_id, or the referenced user does not exist or is
+    deactivated (`is_active` is False), clears the session and returns None.
+    """
+    user_id = session.get("user_id")
+    if not user_id:
+        return None
+
+    user = db.query(User).filter_by(id=user_id).first()
+    if not user or not user.is_active:
+        session.clear()
+        return None
+    return user
+
+
 def login_required(f):
     """Decorator requiring an active authenticated user session."""
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        user_id = session.get("user_id")
-        if not user_id:
+        if not session.get("user_id"):
             return jsonify({
                 "success": False,
                 "error": "Unauthorized",
@@ -39,9 +55,8 @@ def login_required(f):
 
         # Verify active user in database
         with get_db_session() as db:
-            user = db.query(User).filter_by(id=user_id).first()
-            if not user or not user.is_active:
-                session.clear()
+            user = resolve_active_session_user(db)
+            if not user:
                 return jsonify({
                     "success": False,
                     "error": "Unauthorized",

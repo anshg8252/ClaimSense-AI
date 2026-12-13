@@ -127,11 +127,15 @@ function initClaimSenseApp() {
     // -------------------------------------------------------------
     async function safeFetchJson(endpoint, options = {}) {
         const fullUrl = getApiUrl(endpoint);
-        const fetchOptions = { ...options };
+        const fetchOptions = { credentials: "same-origin", ...options };
         fetchOptions.headers = { ...(options.headers || {}) };
 
-        // Attach CSRF token if available
-        const token = getCsrfToken();
+        const method = String(fetchOptions.method || "GET").toUpperCase();
+        // Attach CSRF token (fetch on demand for state-changing requests if missing)
+        let token = getCsrfToken();
+        if (!token && !["GET", "HEAD", "OPTIONS", "TRACE"].includes(method)) {
+            token = await fetchCsrfToken();
+        }
         if (token && !fetchOptions.headers["X-CSRFToken"]) {
             fetchOptions.headers["X-CSRFToken"] = token;
             fetchOptions.headers["X-CSRF-Token"] = token;
@@ -2688,9 +2692,8 @@ function initClaimSenseApp() {
             if (modelBenchmarkSubtitle) {
                 modelBenchmarkSubtitle.innerHTML = "Model: <b>YOLOv8s-CarDD</b> (EXP-04) &bull; Static Test Benchmark: <b>CarDD-4000</b> (374 test images) &bull; Precision: <b>80.6%</b> &bull; Recall: <b>65.5%</b> &bull; mAP@50: <b>71.4%</b> &bull; mAP@50-95: <b>56.3%</b>";
                 try {
-                    const vsRes = await fetch("/api/vision/status");
-                    if (vsRes.ok) {
-                        const vsData = await vsRes.json();
+                    const vsData = await safeFetchJson("/api/vision/status");
+                    if (vsData && vsData.success) {
                         const ov = vsData.evaluation_metrics || {};
                         const fullEval = vsData.full_evaluation || {};
                         const modelTitle = vsData.model_name || "YOLOv8s-CarDD";
@@ -3175,11 +3178,10 @@ function initClaimSenseApp() {
                     }
 
                     try {
-                        const anRes = await fetch(`/api/claims/${claimId}/analyze-description`, {
+                        const anData = await safeFetchJson(`/api/claims/${claimId}/analyze-description`, {
                             method: "POST",
                             headers: { "Content-Type": "application/json" }
                         });
-                        const anData = await anRes.json();
                         if (!anRes.ok || !anData.success) {
                             throw new Error(anData.message || "Failed to analyze claim description.");
                         }

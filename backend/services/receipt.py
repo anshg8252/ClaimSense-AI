@@ -5,12 +5,14 @@ import os
 import re
 import tempfile
 import textwrap
+import warnings
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 from xml.sax.saxutils import escape as xml_escape
 
 from PIL import Image, ImageOps
+from backend.utils.validators import configure_pillow_limits
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, letter
 from reportlab.platypus import (
@@ -158,27 +160,33 @@ def _render_pdf_page_preview(pdf_path: str | os.PathLike[str], width: int = 220,
 
 
 def _render_image_preview_path(image_path: str | os.PathLike[str], max_width: int = 320, max_height: int = 220) -> str | None:
+    max_pixels = configure_pillow_limits()
     try:
         path = Path(image_path)
         if not path.exists():
             return None
-        with Image.open(path) as img:
-            img = ImageOps.exif_transpose(img)
-            if img.mode not in {"RGB", "RGBA", "L", "P"}:
-                img = img.convert("RGB")
-            elif img.mode == "P":
-                img = img.convert("RGBA") if "transparency" in img.info else img.convert("RGB")
-            elif img.mode == "L":
-                img = img.convert("RGB")
-            width, height = img.size
-            scale = min(max_width / width, max_height / height)
-            if scale >= 1:
-                resized = img.copy()
-            else:
-                resized = img.resize((max(1, int(width * scale)), max(1, int(height * scale))), Image.Resampling.LANCZOS)
-            tmp = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
-            resized.save(tmp.name, format="PNG")
-            return tmp.name
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(path) as img:
+                width, height = img.size
+                if width <= 0 or height <= 0 or (width * height) > max_pixels:
+                    return None
+                img = ImageOps.exif_transpose(img)
+                if img.mode not in {"RGB", "RGBA", "L", "P"}:
+                    img = img.convert("RGB")
+                elif img.mode == "P":
+                    img = img.convert("RGBA") if "transparency" in img.info else img.convert("RGB")
+                elif img.mode == "L":
+                    img = img.convert("RGB")
+                width, height = img.size
+                scale = min(max_width / width, max_height / height)
+                if scale >= 1:
+                    resized = img.copy()
+                else:
+                    resized = img.resize((max(1, int(width * scale)), max(1, int(height * scale))), Image.Resampling.LANCZOS)
+                tmp = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
+                resized.save(tmp.name, format="PNG")
+                return tmp.name
     except Exception:
         return None
 
@@ -196,133 +204,239 @@ def _prepare_image_for_pdf(image_path: str | os.PathLike[str]) -> io.BytesIO:
     if path.stat().st_size <= 0:
         raise ValueError(f"Image file is empty: {path}")
 
+    max_pixels = configure_pillow_limits()
     try:
-        with Image.open(path) as img:
-            img.verify()
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(path) as img:
+                w, h = img.size
+                if w <= 0 or h <= 0 or (w * h) > max_pixels:
+                    raise ValueError(f"Image exceeds maximum allowed pixel dimensions ({max_pixels} pixels).")
+                img.verify()
     except Exception as exc:
         raise ValueError(f"Could not verify uploaded image {path.name}: {exc}") from exc
 
     try:
-        with Image.open(path) as img:
-            img = ImageOps.exif_transpose(img)
-            if img.mode in {"RGBA", "LA"}:
-                rgb_img = img.convert("RGBA")
-            elif img.mode not in {"RGB", "L", "P"}:
-                rgb_img = img.convert("RGB")
-            elif img.mode == "P":
-                rgb_img = img.convert("RGBA") if "transparency" in img.info else img.convert("RGB")
-            else:
-                rgb_img = img.convert("RGB") if img.mode == "L" else img
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(path) as img:
+                w, h = img.size
+                if w <= 0 or h <= 0 or (w * h) > max_pixels:
+                    raise ValueError(f"Image exceeds maximum allowed pixel dimensions ({max_pixels} pixels).")
+                img = ImageOps.exif_transpose(img)
+                if img.mode in {"RGBA", "LA"}:
+                    rgb_img = img.convert("RGBA")
+                elif img.mode not in {"RGB", "L", "P"}:
+                    rgb_img = img.convert("RGB")
+                elif img.mode == "P":
+                    rgb_img = img.convert("RGBA") if "transparency" in img.info else img.convert("RGB")
+                else:
+                    rgb_img = img.convert("RGB") if img.mode == "L" else img
 
-            image_buffer = io.BytesIO()
-            rgb_img.save(image_buffer, format="PNG")
-            image_buffer.seek(0)
-            return image_buffer
+                image_buffer = io.BytesIO()
+                rgb_img.save(image_buffer, format="PNG")
+                image_buffer.seek(0)
+                return image_buffer
     except Exception as exc:
         raise ValueError(f"Failed to normalize uploaded image {path.name}: {exc}") from exc
 
 
-def validate_vehicle_image(image_path: str | os.PathLike[str]) -> Dict[str, Any]:
-    """Inspect and validate vehicle damage photograph evidence.
+def validate_vehicle_image(
+    image_source: str | os.PathLike[str] | Any,
+    filename: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Inspect and validate vehicle damage photograph evidence from a path or stream.
 
     Distinguishes authentic photographic vehicle damage evidence from synthetic
     graphics, document renders, or policy cards.
     """
-    path = Path(image_path)
-    if not path.exists():
-        return {
-            "is_valid_vehicle_photo": False,
-            "status": "missing_file",
-            "reason": f"Image file not found: {path.name}",
-            "filename": path.name,
-            "metrics": {},
-        }
-    if path.stat().st_size <= 0:
-        return {
-            "is_valid_vehicle_photo": False,
-            "status": "empty_file",
-            "reason": f"Image file is empty: {path.name}",
-            "filename": path.name,
-            "metrics": {},
-        }
+    is_stream = hasattr(image_source, "read")
+    if is_stream:
+        display_name = filename or getattr(image_source, "filename", None) or "uploaded_image"
+        try:
+            if hasattr(image_source, "seek") and hasattr(image_source, "tell"):
+                image_source.seek(0, os.SEEK_END)
+                stream_size = int(image_source.tell())
+                image_source.seek(0)
+                if stream_size <= 0:
+                    return {
+                        "is_valid_vehicle_photo": False,
+                        "status": "empty_file",
+                        "reason": f"Image file is empty: {display_name}",
+                        "filename": display_name,
+                        "metrics": {},
+                    }
+        except Exception as exc:
+            return {
+                "is_valid_vehicle_photo": False,
+                "status": "corrupt_file",
+                "reason": f"Could not read uploaded image stream: {exc}",
+                "filename": display_name,
+                "metrics": {},
+            }
+        open_target = image_source
+    else:
+        path = Path(image_source)
+        display_name = filename or path.name
+        if not path.exists():
+            return {
+                "is_valid_vehicle_photo": False,
+                "status": "missing_file",
+                "reason": f"Image file not found: {display_name}",
+                "filename": display_name,
+                "metrics": {},
+            }
+        if path.stat().st_size <= 0:
+            return {
+                "is_valid_vehicle_photo": False,
+                "status": "empty_file",
+                "reason": f"Image file is empty: {display_name}",
+                "filename": display_name,
+                "metrics": {},
+            }
+        open_target = path
+
+    max_pixels = configure_pillow_limits()
 
     try:
-        with Image.open(path) as img:
-            img.verify()
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            if is_stream and hasattr(open_target, "seek"):
+                open_target.seek(0)
+            with Image.open(open_target) as img:
+                w, h = img.size
+                if w <= 0 or h <= 0 or (w * h) > max_pixels:
+                    return {
+                        "is_valid_vehicle_photo": False,
+                        "status": "decompression_bomb",
+                        "reason": (
+                            f"Image dimensions ({w}x{h}) exceed maximum allowed pixel limit ({max_pixels} pixels)."
+                        ),
+                        "filename": display_name,
+                        "metrics": {"width": w, "height": h},
+                    }
+                img.verify()
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+        if is_stream and hasattr(open_target, "seek"):
+            try:
+                open_target.seek(0)
+            except Exception:
+                pass
+        return {
+            "is_valid_vehicle_photo": False,
+            "status": "decompression_bomb",
+            "reason": f"Image rejected by decompression bomb protection: {exc}",
+            "filename": display_name,
+            "metrics": {},
+        }
     except Exception as exc:
+        if is_stream and hasattr(open_target, "seek"):
+            try:
+                open_target.seek(0)
+            except Exception:
+                pass
         return {
             "is_valid_vehicle_photo": False,
             "status": "corrupt_file",
             "reason": f"Corrupt or unreadable image file: {exc}",
-            "filename": path.name,
+            "filename": display_name,
             "metrics": {},
         }
 
     try:
-        with Image.open(path) as img:
-            rgb_img = ImageOps.exif_transpose(img).convert("RGB")
-            w, h = rgb_img.size
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            if is_stream and hasattr(open_target, "seek"):
+                open_target.seek(0)
+            with Image.open(open_target) as img:
+                w, h = img.size
+                if w <= 0 or h <= 0 or (w * h) > max_pixels:
+                    return {
+                        "is_valid_vehicle_photo": False,
+                        "status": "decompression_bomb",
+                        "reason": (
+                            f"Image dimensions ({w}x{h}) exceed maximum allowed pixel limit ({max_pixels} pixels)."
+                        ),
+                        "filename": display_name,
+                        "metrics": {"width": w, "height": h},
+                    }
+                rgb_img = ImageOps.exif_transpose(img).convert("RGB")
+                w, h = rgb_img.size
 
-            step_x = max(1, w // 60)
-            step_y = max(1, h // 40)
-            sampled = []
-            for y in range(0, h, step_y):
-                for x in range(0, w, step_x):
-                    sampled.append(rgb_img.getpixel((x, y)))
+                step_x = max(1, w // 60)
+                step_y = max(1, h // 40)
+                sampled = []
+                for y in range(0, h, step_y):
+                    for x in range(0, w, step_x):
+                        sampled.append(rgb_img.getpixel((x, y)))
 
-            total_sampled = len(sampled)
-            if total_sampled == 0:
-                return {
-                    "is_valid_vehicle_photo": False,
-                    "status": "unreadable",
-                    "reason": "Could not sample pixels from image.",
-                    "filename": path.name,
-                    "metrics": {},
+                total_sampled = len(sampled)
+                if total_sampled == 0:
+                    return {
+                        "is_valid_vehicle_photo": False,
+                        "status": "unreadable",
+                        "reason": "Could not sample pixels from image.",
+                        "filename": display_name,
+                        "metrics": {},
+                    }
+
+                counts = collections.Counter(sampled)
+                most_common_color, most_common_count = counts.most_common(1)[0]
+                dominant_fraction = most_common_count / total_sampled
+                unique_ratio = len(counts) / total_sampled
+
+                metrics = {
+                    "width": w,
+                    "height": h,
+                    "dominant_color_fraction": round(dominant_fraction, 4),
+                    "unique_color_ratio": round(unique_ratio, 4),
+                    "sampled_points": total_sampled,
+                    "most_common_color": list(most_common_color),
                 }
 
-            counts = collections.Counter(sampled)
-            most_common_color, most_common_count = counts.most_common(1)[0]
-            dominant_fraction = most_common_count / total_sampled
-            unique_ratio = len(counts) / total_sampled
+                # A real camera photograph has natural continuous tones (dominant < 0.35, unique ratio > 0.15)
+                # A synthetic graphic, policy card, or screenshot has large solid regions (> 0.50 dominant or < 0.05 unique ratio)
+                if dominant_fraction > 0.50 or unique_ratio < 0.05:
+                    return {
+                        "is_valid_vehicle_photo": False,
+                        "status": "invalid_graphic",
+                        "reason": (
+                            f"Synthetic graphic / policy document card detected rather than an authentic vehicle damage photograph "
+                            f"(uniform background: {dominant_fraction*100:.1f}%, unique color ratio: {unique_ratio:.3f})."
+                        ),
+                        "filename": display_name,
+                        "metrics": metrics,
+                    }
 
-            metrics = {
-                "width": w,
-                "height": h,
-                "dominant_color_fraction": round(dominant_fraction, 4),
-                "unique_color_ratio": round(unique_ratio, 4),
-                "sampled_points": total_sampled,
-                "most_common_color": list(most_common_color),
-            }
-
-            # A real camera photograph has natural continuous tones (dominant < 0.35, unique ratio > 0.15)
-            # A synthetic graphic, policy card, or screenshot has large solid regions (> 0.50 dominant or < 0.05 unique ratio)
-            if dominant_fraction > 0.50 or unique_ratio < 0.05:
                 return {
-                    "is_valid_vehicle_photo": False,
-                    "status": "invalid_graphic",
-                    "reason": (
-                        f"Synthetic graphic / policy document card detected rather than an authentic vehicle damage photograph "
-                        f"(uniform background: {dominant_fraction*100:.1f}%, unique color ratio: {unique_ratio:.3f})."
-                    ),
-                    "filename": path.name,
+                    "is_valid_vehicle_photo": True,
+                    "status": "validated_photo",
+                    "reason": "Authentic vehicle damage photograph verified (natural color entropy and gradient distribution).",
+                    "filename": display_name,
                     "metrics": metrics,
                 }
-
-            return {
-                "is_valid_vehicle_photo": True,
-                "status": "validated_photo",
-                "reason": "Authentic vehicle damage photograph verified (natural color entropy and gradient distribution).",
-                "filename": path.name,
-                "metrics": metrics,
-            }
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+        return {
+            "is_valid_vehicle_photo": False,
+            "status": "decompression_bomb",
+            "reason": f"Image rejected by decompression bomb protection: {exc}",
+            "filename": display_name,
+            "metrics": {},
+        }
     except Exception as exc:
         return {
             "is_valid_vehicle_photo": False,
             "status": "processing_error",
             "reason": f"Image evaluation failed: {exc}",
-            "filename": path.name,
+            "filename": display_name,
             "metrics": {},
         }
+    finally:
+        if is_stream and hasattr(open_target, "seek"):
+            try:
+                open_target.seek(0)
+            except Exception:
+                pass
 
 
 def _make_image_preview_block(image_path: str | os.PathLike[str], width: int = 240, height: int = 180):

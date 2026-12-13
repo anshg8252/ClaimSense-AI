@@ -64,20 +64,82 @@ from backend.services.verification import (
     ClaimVerificationService,
     VerificationPipelineError,
 )
-from backend.extensions import csrf
-from backend.utils.auth import get_current_user_id, can_user_access_claim
+from backend.utils.auth import (
+    get_current_user_id,
+    can_user_access_claim,
+    resolve_active_session_user,
+)
 from backend.utils.logger import setup_logger
 from backend.utils.validators import (
     generate_claim_id,
     is_valid_claim_id_format,
     validate_claim_form_fields,
     validate_claim_files,
+    validate_image_stream,
     sanitize_and_resolve_path,
 )
 
 logger = setup_logger("claimsense.claims")
 
 claims_bp = Blueprint("claims", __name__)
+
+
+def _resolve_confined_path(base_dir: Path, candidate_path: Path) -> Path | None:
+    """Resolve `candidate_path` and verify it remains strictly inside `base_dir`."""
+    try:
+        base_resolved = base_dir.resolve()
+        target_resolved = candidate_path.resolve()
+        target_resolved.relative_to(base_resolved)
+        return target_resolved
+    except Exception:
+        return None
+
+
+def _authorize_claim_access(
+    db,
+    claim_id: str,
+    *,
+    unauth_msg: str = "Authentication required to access this claim.",
+    forbidden_msg: str = "You do not have permission to access this claim.",
+):
+    """Resolve active session user and authorize access to an existing claim.
+
+    Enforces active DB user lookup before claim existence lookup to block
+    deactivated accounts and avoid unauthenticated claim ID enumeration.
+    """
+    active_user = resolve_active_session_user(db)
+    if not active_user:
+        return None, None, (
+            jsonify({
+                "success": False,
+                "error": "Unauthorized",
+                "message": unauth_msg,
+            }),
+            401,
+        )
+
+    claim = db.query(Claim).filter_by(claim_id=claim_id).first()
+    if not claim:
+        return None, None, (
+            jsonify({
+                "success": False,
+                "error": "Not Found",
+                "message": f"Claim with ID '{claim_id}' was not found.",
+            }),
+            404,
+        )
+
+    if not can_user_access_claim(claim, active_user.id, active_user.role):
+        return None, None, (
+            jsonify({
+                "success": False,
+                "error": "Forbidden",
+                "message": forbidden_msg,
+            }),
+            403,
+        )
+
+    return active_user, claim, None
 
 
 @claims_bp.route("/claims", methods=["POST"])
@@ -90,23 +152,15 @@ def submit_claim():
     strictly to the authenticated session user.
     """
     # 1. Enforce active user session authentication
-    current_user_id = session.get("user_id")
-    if not current_user_id:
-        return jsonify({
-            "success": False,
-            "error": "Unauthorized",
-            "message": "Authentication required. Please sign in before submitting an insurance claim.",
-        }), 401
-
     with get_db_session() as db:
-        user = db.query(User).filter_by(id=current_user_id).first()
-        if not user or not user.is_active:
-            session.clear()
+        active_user = resolve_active_session_user(db)
+        if not active_user:
             return jsonify({
                 "success": False,
                 "error": "Unauthorized",
-                "message": "An active user account is required to submit a claim.",
+                "message": "Authentication required. An active user account is required to submit an insurance claim.",
             }), 401
+        current_user_id = active_user.id
 
     form_data = request.form.to_dict()
     files_dict = request.files
@@ -409,21 +463,22 @@ def get_claim(claim_id: str):
             "message": "Claim ID must follow format CLM-YYYYMMDD-XXXX.",
         }), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
+        active_user = resolve_active_session_user(db)
+        if not active_user:
+            return jsonify({
+                "success": False,
+                "error": "Unauthorized",
+                "message": "Authentication required to access this claim record.",
+            }), 401
+        user_id = active_user.id
+        user_role = active_user.role
+
         claim = db.query(Claim).filter_by(claim_id=claim_id).first()
 
         if claim:
             # Enforce access authorization
             if not can_user_access_claim(claim, user_id, user_role):
-                if not user_id:
-                    return jsonify({
-                        "success": False,
-                        "error": "Unauthorized",
-                        "message": "Authentication required to access this claim record.",
-                    }), 401
                 return jsonify({
                     "success": False,
                     "error": "Forbidden",
@@ -503,30 +558,15 @@ def get_claim_extractions(claim_id: str):
             "message": "Claim ID must follow format CLM-YYYYMMDD-XXXX.",
         }), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim:
-            return jsonify({
-                "success": False,
-                "error": "Not Found",
-                "message": f"Claim with ID '{claim_id}' was not found.",
-            }), 404
-
-        if not can_user_access_claim(claim, user_id, user_role):
-            if not user_id:
-                return jsonify({
-                    "success": False,
-                    "error": "Unauthorized",
-                    "message": "Authentication required to view extracted claim fields.",
-                }), 401
-            return jsonify({
-                "success": False,
-                "error": "Forbidden",
-                "message": "You do not have permission to access extracted claim fields.",
-            }), 403
+        _, _, auth_err = _authorize_claim_access(
+            db,
+            claim_id,
+            unauth_msg="Authentication required to view extracted claim fields.",
+            forbidden_msg="You do not have permission to access extracted claim fields.",
+        )
+        if auth_err:
+            return auth_err
 
         rows = db.query(ExtractedInformation).filter_by(claim_id=claim_id).order_by(ExtractedInformation.created_at.asc()).all()
         return jsonify({
@@ -548,22 +588,20 @@ def search_claims_by_policy(policy_number: str):
             "message": "Policy number parameter cannot be empty.",
         }), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
-    if not user_id:
-        return jsonify({
-            "success": False,
-            "error": "Unauthorized",
-            "message": "Authentication required to search claims by policy number.",
-        }), 401
-
     with get_db_session() as db:
+        active_user = resolve_active_session_user(db)
+        if not active_user:
+            return jsonify({
+                "success": False,
+                "error": "Unauthorized",
+                "message": "Authentication required to search claims by policy number.",
+            }), 401
+
         query = db.query(Claim).filter(Claim.policy_number.ilike(clean_policy))
 
         # Restrict standard users to their own claims; assessors and admins can search globally
-        if user_role not in ("assessor", "admin"):
-            query = query.filter_by(user_id=user_id)
+        if active_user.role not in ("assessor", "admin"):
+            query = query.filter_by(user_id=active_user.id)
 
         claims = query.order_by(desc(Claim.created_at)).all()
 
@@ -587,28 +625,27 @@ def search_claims_by_policy(policy_number: str):
 @claims_bp.route("/claims/search", methods=["GET"])
 def search_claims():
     """Unified search endpoint for claims by Claim ID or Policy Number."""
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
-    if not user_id and user_role not in ("assessor", "admin"):
-        return jsonify({
-            "success": False,
-            "error": "Unauthorized",
-            "message": "Authentication required to search claims.",
-        }), 401
-
     query_str = request.args.get("q", "").strip()
-    if not query_str:
-        return jsonify({
-            "success": False,
-            "error": "Validation Error",
-            "message": "Search query must not be empty.",
-        }), 400
 
     with get_db_session() as db:
+        active_user = resolve_active_session_user(db)
+        if not active_user:
+            return jsonify({
+                "success": False,
+                "error": "Unauthorized",
+                "message": "Authentication required to search claims.",
+            }), 401
+
+        if not query_str:
+            return jsonify({
+                "success": False,
+                "error": "Validation Error",
+                "message": "Search query must not be empty.",
+            }), 400
+
         query = db.query(Claim)
-        if user_role not in ("assessor", "admin"):
-            query = query.filter_by(user_id=user_id)
+        if active_user.role not in ("assessor", "admin"):
+            query = query.filter_by(user_id=active_user.id)
 
         query = query.filter(
             (Claim.claim_id.ilike(f"%{query_str}%")) | (Claim.policy_number.ilike(f"%{query_str}%"))
@@ -626,18 +663,18 @@ def search_claims():
 @claims_bp.route("/my-claims", methods=["GET"])
 def get_my_claims():
     """Retrieves all claims submitted by the currently authenticated user."""
-    user_id = session.get("user_id")
-    if not user_id:
-        return jsonify({
-            "success": False,
-            "error": "Unauthorized",
-            "message": "Authentication required to access personal claim history.",
-        }), 401
-
     with get_db_session() as db:
+        active_user = resolve_active_session_user(db)
+        if not active_user:
+            return jsonify({
+                "success": False,
+                "error": "Unauthorized",
+                "message": "Authentication required to access personal claim history.",
+            }), 401
+
         claims = (
             db.query(Claim)
-            .filter_by(user_id=user_id)
+            .filter_by(user_id=active_user.id)
             .order_by(desc(Claim.created_at))
             .all()
         )
@@ -663,30 +700,15 @@ def get_claim_document_report(claim_id: str):
             "message": "Claim ID must follow format CLM-YYYYMMDD-XXXX.",
         }), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim:
-            return jsonify({
-                "success": False,
-                "error": "Not Found",
-                "message": f"Claim with ID '{claim_id}' was not found.",
-            }), 404
-
-        if not can_user_access_claim(claim, user_id, user_role):
-            if not user_id:
-                return jsonify({
-                    "success": False,
-                    "error": "Unauthorized",
-                    "message": "Authentication required to access this document intelligence report.",
-                }), 401
-            return jsonify({
-                "success": False,
-                "error": "Forbidden",
-                "message": "You are not authorized to access this document intelligence report.",
-            }), 403
+        _, claim, auth_err = _authorize_claim_access(
+            db,
+            claim_id,
+            unauth_msg="Authentication required to access this document intelligence report.",
+            forbidden_msg="You are not authorized to access this document intelligence report.",
+        )
+        if auth_err:
+            return auth_err
 
         # Auto-compute verdict if verification already ran cleanly before Final Verdict existed
         if claim.final_verdict is None and len(claim.verification_runs) > 0:
@@ -773,30 +795,16 @@ def freeze_claim_report(claim_id: str):
             "message": "Claim ID must follow format CLM-YYYYMMDD-XXXX.",
         }), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim:
-            return jsonify({
-                "success": False,
-                "error": "Not Found",
-                "message": f"Claim with ID '{claim_id}' was not found.",
-            }), 404
-
-        if not can_user_access_claim(claim, user_id, user_role):
-            if not user_id:
-                return jsonify({
-                    "success": False,
-                    "error": "Unauthorized",
-                    "message": "Authentication required to freeze audit reports.",
-                }), 401
-            return jsonify({
-                "success": False,
-                "error": "Forbidden",
-                "message": "You are not authorized to freeze audit reports for this claim.",
-            }), 403
+        active_user, _, auth_err = _authorize_claim_access(
+            db,
+            claim_id,
+            unauth_msg="Authentication required to freeze audit reports.",
+            forbidden_msg="You are not authorized to freeze audit reports for this claim.",
+        )
+        if auth_err:
+            return auth_err
+        user_id = active_user.id
 
     try:
         report_meta = freeze_report(
@@ -823,7 +831,7 @@ def freeze_claim_report(claim_id: str):
         return jsonify({
             "success": False,
             "error": "Freeze Report Error",
-            "message": str(e),
+            "message": "Unable to generate or freeze the audit report at this time.",
         }), 500
 
 
@@ -837,30 +845,15 @@ def get_claim_evidence_file(claim_id: str, file_type: str):
             "message": "Claim ID must follow format CLM-YYYYMMDD-XXXX.",
         }), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim:
-            return jsonify({
-                "success": False,
-                "error": "Not Found",
-                "message": f"Claim with ID '{claim_id}' was not found.",
-            }), 404
-
-        if not can_user_access_claim(claim, user_id, user_role):
-            if not user_id:
-                return jsonify({
-                    "success": False,
-                    "error": "Unauthorized",
-                    "message": "Authentication required to view evidence files.",
-                }), 401
-            return jsonify({
-                "success": False,
-                "error": "Forbidden",
-                "message": "You are not authorized to view evidence for this claim.",
-            }), 403
+        _, claim, auth_err = _authorize_claim_access(
+            db,
+            claim_id,
+            unauth_msg="Authentication required to view evidence files.",
+            forbidden_msg="You are not authorized to view evidence for this claim.",
+        )
+        if auth_err:
+            return auth_err
 
         upload_base = Path(current_app.config["UPLOAD_FOLDER"])
         target_file_path = None
@@ -917,7 +910,15 @@ def get_claim_evidence_file(claim_id: str, file_type: str):
                 target_file_path = upload_base / img.file_path
                 target_filename = img.original_filename
 
-        if not target_file_path or not target_file_path.exists():
+        if not target_file_path:
+            return jsonify({
+                "success": False,
+                "error": "Not Found",
+                "message": f"Evidence file for '{file_type}' was not found.",
+            }), 404
+
+        confined_target = _resolve_confined_path(upload_base, target_file_path)
+        if not confined_target or not confined_target.exists():
             return jsonify({
                 "success": False,
                 "error": "Not Found",
@@ -926,7 +927,7 @@ def get_claim_evidence_file(claim_id: str, file_type: str):
 
         as_attachment = request.args.get("download", "0") == "1"
         return send_file(
-            str(target_file_path),
+            str(confined_target),
             as_attachment=as_attachment,
             download_name=target_filename,
         )
@@ -942,21 +943,22 @@ def get_claim_receipt(claim_id: str):
             "message": "Claim ID must follow format CLM-YYYYMMDD-XXXX.",
         }), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
+        active_user = resolve_active_session_user(db)
+        if not active_user:
+            return jsonify({
+                "success": False,
+                "error": "Unauthorized",
+                "message": "Authentication required to access this claim receipt.",
+            }), 401
+        user_id = active_user.id
+        user_role = active_user.role
+
         claim = db.query(Claim).filter_by(claim_id=claim_id).first()
 
         claim_dict = None
         if claim:
             if not can_user_access_claim(claim, user_id, user_role):
-                if not user_id:
-                    return jsonify({
-                        "success": False,
-                        "error": "Unauthorized",
-                        "message": "Authentication required to access this claim receipt.",
-                    }), 401
                 return jsonify({
                     "success": False,
                     "error": "Forbidden",
@@ -1043,7 +1045,6 @@ def get_claim_receipt(claim_id: str):
 
 @claims_bp.route("/claims/<claim_id>/replace-image", methods=["POST"])
 @claims_bp.route("/claims/<claim_id>/images", methods=["POST"])
-@csrf.exempt
 def replace_claim_image(claim_id: str):
     """Allows uploading a replacement actual accident photograph for a claim.
 
@@ -1058,30 +1059,15 @@ def replace_claim_image(claim_id: str):
             "message": "Claim ID must follow format CLM-YYYYMMDD-XXXX.",
         }), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim:
-            return jsonify({
-                "success": False,
-                "error": "Not Found",
-                "message": f"Claim with ID '{claim_id}' was not found.",
-            }), 404
-
-        if not can_user_access_claim(claim, user_id, user_role):
-            if not user_id:
-                return jsonify({
-                    "success": False,
-                    "error": "Unauthorized",
-                    "message": "Authentication required to replace claim evidence image.",
-                }), 401
-            return jsonify({
-                "success": False,
-                "error": "Forbidden",
-                "message": "You are not authorized to modify evidence for this claim.",
-            }), 403
+        _, claim, auth_err = _authorize_claim_access(
+            db,
+            claim_id,
+            unauth_msg="Authentication required to replace claim evidence image.",
+            forbidden_msg="You are not authorized to modify evidence for this claim.",
+        )
+        if auth_err:
+            return auth_err
 
         files_dict = request.files
         img_file = files_dict.get("vehicle_image") or files_dict.get("image") or files_dict.get("file")
@@ -1101,31 +1087,30 @@ def replace_claim_image(claim_id: str):
                 "message": "Invalid file format. Vehicle photograph must be a JPEG or PNG image.",
             }), 400
 
-        upload_base = Path(current_app.config["UPLOAD_FOLDER"])
-        claim_dir = upload_base / claim_id
-        images_dir = claim_dir / "images"
-        images_dir.mkdir(parents=True, exist_ok=True)
+        # Validate stream integrity, size, magic bytes, pixel bounds, and forensic photo checks
+        # strictly BEFORE writing any uploaded bytes to disk.
+        stream = getattr(img_file, "stream", img_file)
+        stream_valid, stream_err = validate_image_stream(
+            stream,
+            ext,
+            max_size_bytes=current_app.config.get("MAX_CONTENT_LENGTH"),
+            max_pixels=current_app.config.get("MAX_IMAGE_PIXELS"),
+        )
+        if not stream_valid:
+            logger.warning(f"Replacement image rejected pre-save for {claim_id}: {stream_err}")
+            return jsonify({
+                "success": False,
+                "error": "Invalid Vehicle Evidence",
+                "message": stream_err,
+                "requires_replacement": True,
+            }), 400
 
-        dest_img_name = f"replacement_vehicle_image_{clean_img_name}" if clean_img_name else "replacement_vehicle_image.jpg"
-        target_img_path = sanitize_and_resolve_path(images_dir, dest_img_name)
-        img_file.save(str(target_img_path))
-
-        img_size_bytes = target_img_path.stat().st_size
-        img_rel_path = str(target_img_path.relative_to(upload_base))
-
-        # Forensic image validation
-        validation = validate_vehicle_image(target_img_path)
+        validation = validate_vehicle_image(stream, filename=clean_img_name)
         if not validation.get("is_valid_vehicle_photo"):
             logger.warning(
-                f"Replacement vehicle photograph rejected for {claim_id}: {clean_img_name} "
+                f"Replacement vehicle photograph rejected pre-save for {claim_id}: {clean_img_name} "
                 f"flagged as {validation.get('status')} ({validation.get('reason')})"
             )
-            # Remove invalid uploaded replacement file from disk to avoid clutter
-            try:
-                if target_img_path.exists():
-                    target_img_path.unlink()
-            except Exception:
-                pass
             return jsonify({
                 "success": False,
                 "error": "Invalid Vehicle Evidence",
@@ -1136,6 +1121,20 @@ def replace_claim_image(claim_id: str):
                 "validation": validation,
                 "requires_replacement": True,
             }), 400
+
+        upload_base = Path(current_app.config["UPLOAD_FOLDER"])
+        claim_dir = upload_base / claim_id
+        images_dir = claim_dir / "images"
+        images_dir.mkdir(parents=True, exist_ok=True)
+
+        dest_img_name = f"replacement_vehicle_image_{clean_img_name}" if clean_img_name else "replacement_vehicle_image.jpg"
+        target_img_path = sanitize_and_resolve_path(images_dir, dest_img_name)
+        if hasattr(stream, "seek"):
+            stream.seek(0)
+        img_file.save(str(target_img_path))
+
+        img_size_bytes = target_img_path.stat().st_size
+        img_rel_path = str(target_img_path.relative_to(upload_base))
 
         # Record replacement image in database while preserving original flagged file in audit history
         existing_img = db.query(ClaimImage).filter_by(claim_id=claim_id).order_by(ClaimImage.created_at.desc()).first()
@@ -1231,7 +1230,6 @@ def replace_claim_image(claim_id: str):
 
 
 @claims_bp.route("/claims/<claim_id>/analyze-damage", methods=["POST"])
-@csrf.exempt
 def analyze_claim_vehicle_damage(claim_id: str):
     """Executes AI vehicle damage detection using YOLOv8 fine-tuned on CarDD.
 
@@ -1245,30 +1243,15 @@ def analyze_claim_vehicle_damage(claim_id: str):
             "message": "Claim ID must follow format CLM-YYYYMMDD-XXXX.",
         }), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim:
-            return jsonify({
-                "success": False,
-                "error": "Not Found",
-                "message": f"Claim with ID '{claim_id}' was not found.",
-            }), 404
-
-        if not can_user_access_claim(claim, user_id, user_role):
-            if not user_id:
-                return jsonify({
-                    "success": False,
-                    "error": "Unauthorized",
-                    "message": "Authentication required to analyze damage for this claim.",
-                }), 401
-            return jsonify({
-                "success": False,
-                "error": "Forbidden",
-                "message": "You do not have permission to analyze damage for this claim.",
-            }), 403
+        _, claim, auth_err = _authorize_claim_access(
+            db,
+            claim_id,
+            unauth_msg="Authentication required to analyze damage for this claim.",
+            forbidden_msg="You do not have permission to analyze damage for this claim.",
+        )
+        if auth_err:
+            return auth_err
 
         # Locate vehicle photograph
         upload_base = Path(current_app.config["UPLOAD_FOLDER"])
@@ -1366,7 +1349,7 @@ def analyze_claim_vehicle_damage(claim_id: str):
             return jsonify({
                 "success": False,
                 "error": "Inference Error",
-                "message": f"Computer vision analysis failed: {str(exc)}",
+                "message": "Computer vision damage analysis could not be completed at this time.",
             }), 500
 
         if analysis_dict.get("requires_replacement"):
@@ -1413,30 +1396,15 @@ def get_claim_damage_analysis(claim_id: str):
             "message": "Claim ID must follow format CLM-YYYYMMDD-XXXX.",
         }), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim:
-            return jsonify({
-                "success": False,
-                "error": "Not Found",
-                "message": f"Claim with ID '{claim_id}' was not found.",
-            }), 404
-
-        if not can_user_access_claim(claim, user_id, user_role):
-            if not user_id:
-                return jsonify({
-                    "success": False,
-                    "error": "Unauthorized",
-                    "message": "Authentication required to access damage analysis.",
-                }), 401
-            return jsonify({
-                "success": False,
-                "error": "Forbidden",
-                "message": "You do not have permission to access damage analysis for this claim.",
-            }), 403
+        _, _, auth_err = _authorize_claim_access(
+            db,
+            claim_id,
+            unauth_msg="Authentication required to access damage analysis.",
+            forbidden_msg="You do not have permission to access damage analysis for this claim.",
+        )
+        if auth_err:
+            return auth_err
 
         latest_analysis = (
             db.query(VehicleDamageAnalysis)
@@ -1471,30 +1439,15 @@ def get_claim_damage_history(claim_id: str):
             "message": "Claim ID must follow format CLM-YYYYMMDD-XXXX.",
         }), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim:
-            return jsonify({
-                "success": False,
-                "error": "Not Found",
-                "message": f"Claim with ID '{claim_id}' was not found.",
-            }), 404
-
-        if not can_user_access_claim(claim, user_id, user_role):
-            if not user_id:
-                return jsonify({
-                    "success": False,
-                    "error": "Unauthorized",
-                    "message": "Authentication required to view damage history.",
-                }), 401
-            return jsonify({
-                "success": False,
-                "error": "Forbidden",
-                "message": "You do not have permission to view damage history for this claim.",
-            }), 403
+        _, _, auth_err = _authorize_claim_access(
+            db,
+            claim_id,
+            unauth_msg="Authentication required to view damage history.",
+            forbidden_msg="You do not have permission to view damage history for this claim.",
+        )
+        if auth_err:
+            return auth_err
 
         analyses = (
             db.query(VehicleDamageAnalysis)
@@ -1521,30 +1474,15 @@ def get_claim_annotated_image(claim_id: str):
             "message": "Claim ID must follow format CLM-YYYYMMDD-XXXX.",
         }), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim:
-            return jsonify({
-                "success": False,
-                "error": "Not Found",
-                "message": f"Claim with ID '{claim_id}' was not found.",
-            }), 404
-
-        if not can_user_access_claim(claim, user_id, user_role):
-            if not user_id:
-                return jsonify({
-                    "success": False,
-                    "error": "Unauthorized",
-                    "message": "Authentication required to access annotated image.",
-                }), 401
-            return jsonify({
-                "success": False,
-                "error": "Forbidden",
-                "message": "You do not have permission to access annotated image.",
-            }), 403
+        _, _, auth_err = _authorize_claim_access(
+            db,
+            claim_id,
+            unauth_msg="Authentication required to access annotated image.",
+            forbidden_msg="You do not have permission to access annotated image.",
+        )
+        if auth_err:
+            return auth_err
 
         upload_base = Path(current_app.config["UPLOAD_FOLDER"])
         latest = (
@@ -1572,7 +1510,15 @@ def get_claim_annotated_image(claim_id: str):
                 if annotated_files:
                     annotated_path = annotated_files[-1]
 
-        if not annotated_path or not annotated_path.exists():
+        if not annotated_path:
+            return jsonify({
+                "success": False,
+                "error": "Not Found",
+                "message": "Annotated damage image not found. Please run damage analysis first.",
+            }), 404
+
+        confined_annotated = _resolve_confined_path(upload_base, annotated_path)
+        if not confined_annotated or not confined_annotated.exists():
             return jsonify({
                 "success": False,
                 "error": "Not Found",
@@ -1580,10 +1526,10 @@ def get_claim_annotated_image(claim_id: str):
             }), 404
 
         return send_file(
-            str(annotated_path),
+            str(confined_annotated),
             mimetype="image/jpeg",
             as_attachment=request.args.get("download") == "true",
-            download_name=annotated_path.name,
+            download_name=confined_annotated.name,
         )
 
 
@@ -1592,7 +1538,16 @@ def get_claim_annotated_image(claim_id: str):
 @claims_bp.route("/model/status", methods=["GET"])
 @claims_bp.route("/phase5/metrics", methods=["GET"])
 def get_vision_status():
-    """Returns the operational status of the vehicle damage detection model and CarDD benchmark."""
+    """Returns operational status of the vehicle damage detection model for authenticated users."""
+    with get_db_session() as db:
+        active_user = resolve_active_session_user(db)
+        if not active_user:
+            return jsonify({
+                "success": False,
+                "error": "Unauthorized",
+                "message": "Authentication required to access vision model status and metrics.",
+            }), 401
+
     try:
         detector = VehicleDamageDetector.get_instance()
         eval_metrics = get_model_evaluation_metrics(model_name=detector.model_name)
@@ -1605,11 +1560,11 @@ def get_vision_status():
             "success": True,
             "status": "ready" if model_avail else "fallback_ready",
             "model_available": model_avail,
+            "model_configured": bool(detector.model_path),
             "detection_method": detector.detection_method,
             "model_name": detector.model_name,
             "model_architecture": getattr(detector, "model_architecture", "YOLOv8"),
             "model_version": detector.model_version,
-            "model_path": str(detector.model_path) if detector.model_path else None,
             "device": detector.device,
             "dataset": dataset_label,
             "benchmark_provenance": eval_metrics.get("benchmark_provenance", "static_precomputed_test_evaluation"),
@@ -1620,10 +1575,11 @@ def get_vision_status():
             "full_evaluation": eval_metrics,
         }), 200
     except Exception as exc:
+        logger.error(f"Failed to retrieve vision model status: {exc}", exc_info=True)
         return jsonify({
             "success": False,
             "status": "error",
-            "message": str(exc),
+            "message": "Unable to retrieve vision model status at this time.",
         }), 500
 
 
@@ -1633,7 +1589,6 @@ def get_vision_status():
 
 @claims_bp.route("/claims/<claim_id>/analyze-description", methods=["POST"])
 @claims_bp.route("/claims/<claim_id>/analyze-nlp", methods=["POST"])
-@csrf.exempt
 def analyze_claim_description(claim_id: str):
     """Executes Phase 6 NLP analysis on the claimant accident narrative."""
     if not is_valid_claim_id_format(claim_id):
@@ -1643,30 +1598,15 @@ def analyze_claim_description(claim_id: str):
             "message": "Claim ID must follow format CLM-YYYYMMDD-XXXX.",
         }), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim:
-            return jsonify({
-                "success": False,
-                "error": "Not Found",
-                "message": f"Claim with ID '{claim_id}' was not found.",
-            }), 404
-
-        if not can_user_access_claim(claim, user_id, user_role):
-            if not user_id:
-                return jsonify({
-                    "success": False,
-                    "error": "Unauthorized",
-                    "message": "Authentication required to analyze claim description.",
-                }), 401
-            return jsonify({
-                "success": False,
-                "error": "Forbidden",
-                "message": "You do not have permission to analyze description for this claim.",
-            }), 403
+        _, claim, auth_err = _authorize_claim_access(
+            db,
+            claim_id,
+            unauth_msg="Authentication required to analyze claim description.",
+            forbidden_msg="You do not have permission to analyze description for this claim.",
+        )
+        if auth_err:
+            return auth_err
 
         raw_desc = claim.claim_description or ""
         if not raw_desc.strip():
@@ -1760,30 +1700,15 @@ def get_claim_nlp_analysis(claim_id: str):
             "message": "Claim ID must follow format CLM-YYYYMMDD-XXXX.",
         }), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim:
-            return jsonify({
-                "success": False,
-                "error": "Not Found",
-                "message": f"Claim with ID '{claim_id}' was not found.",
-            }), 404
-
-        if not can_user_access_claim(claim, user_id, user_role):
-            if not user_id:
-                return jsonify({
-                    "success": False,
-                    "error": "Unauthorized",
-                    "message": "Authentication required to access NLP analysis.",
-                }), 401
-            return jsonify({
-                "success": False,
-                "error": "Forbidden",
-                "message": "You do not have permission to access NLP analysis for this claim.",
-            }), 403
+        _, _, auth_err = _authorize_claim_access(
+            db,
+            claim_id,
+            unauth_msg="Authentication required to access NLP analysis.",
+            forbidden_msg="You do not have permission to access NLP analysis for this claim.",
+        )
+        if auth_err:
+            return auth_err
 
         latest_analysis = (
             db.query(ClaimNLPAnalysis)
@@ -1814,13 +1739,10 @@ def get_claim_nlp_entities(claim_id: str):
     if not is_valid_claim_id_format(claim_id):
         return jsonify({"success": False, "error": "Invalid Claim ID format"}), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim or not can_user_access_claim(claim, user_id, user_role):
-            return jsonify({"success": False, "error": "Unauthorized / Not Found"}), 404
+        _, _, auth_err = _authorize_claim_access(db, claim_id)
+        if auth_err:
+            return auth_err
 
         latest = (
             db.query(ClaimNLPAnalysis)
@@ -1846,13 +1768,10 @@ def get_claim_nlp_chronology(claim_id: str):
     if not is_valid_claim_id_format(claim_id):
         return jsonify({"success": False, "error": "Invalid Claim ID format"}), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim or not can_user_access_claim(claim, user_id, user_role):
-            return jsonify({"success": False, "error": "Unauthorized / Not Found"}), 404
+        _, _, auth_err = _authorize_claim_access(db, claim_id)
+        if auth_err:
+            return auth_err
 
         latest = (
             db.query(ClaimNLPAnalysis)
@@ -1879,13 +1798,10 @@ def get_claim_nlp_classification(claim_id: str):
     if not is_valid_claim_id_format(claim_id):
         return jsonify({"success": False, "error": "Invalid Claim ID format"}), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim or not can_user_access_claim(claim, user_id, user_role):
-            return jsonify({"success": False, "error": "Unauthorized / Not Found"}), 404
+        _, _, auth_err = _authorize_claim_access(db, claim_id)
+        if auth_err:
+            return auth_err
 
         latest = (
             db.query(ClaimNLPAnalysis)
@@ -1913,13 +1829,10 @@ def get_claim_nlp_consistency(claim_id: str):
     if not is_valid_claim_id_format(claim_id):
         return jsonify({"success": False, "error": "Invalid Claim ID format"}), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim or not can_user_access_claim(claim, user_id, user_role):
-            return jsonify({"success": False, "error": "Unauthorized / Not Found"}), 404
+        _, _, auth_err = _authorize_claim_access(db, claim_id)
+        if auth_err:
+            return auth_err
 
         latest = (
             db.query(ClaimNLPAnalysis)
@@ -1943,7 +1856,6 @@ def get_claim_nlp_consistency(claim_id: str):
 # =========================================================================
 
 @claims_bp.route("/claims/<claim_id>/verify-cross-source", methods=["POST"])
-@csrf.exempt
 def verify_claim_cross_source(claim_id: str):
     """Executes Phase 7 multi-source verification across policy, forms, OCR, NLP, and vision."""
     if not is_valid_claim_id_format(claim_id):
@@ -1953,30 +1865,15 @@ def verify_claim_cross_source(claim_id: str):
             "message": "Claim ID must follow format CLM-YYYYMMDD-XXXX.",
         }), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim:
-            return jsonify({
-                "success": False,
-                "error": "Not Found",
-                "message": f"Claim with ID '{claim_id}' was not found.",
-            }), 404
-
-        if not can_user_access_claim(claim, user_id, user_role):
-            if not user_id:
-                return jsonify({
-                    "success": False,
-                    "error": "Unauthorized",
-                    "message": "Authentication required to perform cross-source verification.",
-                }), 401
-            return jsonify({
-                "success": False,
-                "error": "Forbidden",
-                "message": "You do not have permission to verify this claim.",
-            }), 403
+        _, _, auth_err = _authorize_claim_access(
+            db,
+            claim_id,
+            unauth_msg="Authentication required to perform cross-source verification.",
+            forbidden_msg="You do not have permission to verify this claim.",
+        )
+        if auth_err:
+            return auth_err
 
     # Check for force flag
     force = False
@@ -2020,18 +1917,10 @@ def get_claim_verification(claim_id: str):
     if not is_valid_claim_id_format(claim_id):
         return jsonify({"success": False, "error": "Invalid Claim ID format"}), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim:
-            return jsonify({"success": False, "error": "Not Found"}), 404
-
-        if not can_user_access_claim(claim, user_id, user_role):
-            if not user_id:
-                return jsonify({"success": False, "error": "Unauthorized"}), 401
-            return jsonify({"success": False, "error": "Forbidden"}), 403
+        _, claim, auth_err = _authorize_claim_access(db, claim_id)
+        if auth_err:
+            return auth_err
 
         if not claim.verification_runs:
             return jsonify({
@@ -2061,15 +1950,10 @@ def get_claim_verification_findings(claim_id: str):
     if not is_valid_claim_id_format(claim_id):
         return jsonify({"success": False, "error": "Invalid Claim ID format"}), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim or not can_user_access_claim(claim, user_id, user_role):
-            if not claim:
-                return jsonify({"success": False, "error": "Not Found"}), 404
-            return jsonify({"success": False, "error": "Unauthorized" if not user_id else "Forbidden"}), 401 if not user_id else 403
+        _, claim, auth_err = _authorize_claim_access(db, claim_id)
+        if auth_err:
+            return auth_err
 
         if not claim.verification_runs:
             return jsonify({"success": False, "error": "Not Verified", "findings": []}), 404
@@ -2100,15 +1984,10 @@ def get_claim_verification_summary(claim_id: str):
     if not is_valid_claim_id_format(claim_id):
         return jsonify({"success": False, "error": "Invalid Claim ID format"}), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim or not can_user_access_claim(claim, user_id, user_role):
-            if not claim:
-                return jsonify({"success": False, "error": "Not Found"}), 404
-            return jsonify({"success": False, "error": "Unauthorized" if not user_id else "Forbidden"}), 401 if not user_id else 403
+        _, claim, auth_err = _authorize_claim_access(db, claim_id)
+        if auth_err:
+            return auth_err
 
         if not claim.verification_runs:
             return jsonify({"success": False, "error": "Not Verified"}), 404
@@ -2141,19 +2020,10 @@ def get_claim_verdict(claim_id: str):
     if not is_valid_claim_id_format(claim_id):
         return jsonify({"success": False, "error": "Invalid Claim ID format"}), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim:
-            return jsonify({"success": False, "error": "Not Found", "message": "Claim not found"}), 404
-
-        if not can_user_access_claim(claim, user_id, user_role):
-            return jsonify({
-                "success": False,
-                "error": "Unauthorized" if not user_id else "Forbidden",
-            }), 401 if not user_id else 403
+        _, claim, auth_err = _authorize_claim_access(db, claim_id)
+        if auth_err:
+            return auth_err
 
         verdict_payload = claim.get_final_verdict_dict()
         return jsonify({
@@ -2166,25 +2036,15 @@ def get_claim_verdict(claim_id: str):
 
 
 @claims_bp.route("/claims/<claim_id>/verdict", methods=["POST"])
-@csrf.exempt
 def evaluate_claim_verdict(claim_id: str):
     """Evaluate (or re-evaluate) and persist the final claim verdict."""
     if not is_valid_claim_id_format(claim_id):
         return jsonify({"success": False, "error": "Invalid Claim ID format"}), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim:
-            return jsonify({"success": False, "error": "Not Found", "message": "Claim not found"}), 404
-
-        if not can_user_access_claim(claim, user_id, user_role):
-            return jsonify({
-                "success": False,
-                "error": "Unauthorized" if not user_id else "Forbidden",
-            }), 401 if not user_id else 403
+        _, _, auth_err = _authorize_claim_access(db, claim_id)
+        if auth_err:
+            return auth_err
 
     payload = request.get_json(silent=True) or {}
     force = bool(payload.get("force", False))
@@ -2205,7 +2065,7 @@ def evaluate_claim_verdict(claim_id: str):
         return jsonify({
             "success": False,
             "error": "Verdict Evaluation Failed",
-            "message": str(e),
+            "message": "Final claim verdict could not be evaluated due to an internal pipeline error.",
         }), 500
     except Exception as e:
         logger.error(f"Unexpected final verdict evaluation error for {claim_id}: {e}", exc_info=True)
@@ -2222,16 +2082,10 @@ def get_claim_task_status(claim_id: str):
     if not is_valid_claim_id_format(claim_id):
         return jsonify({"success": False, "error": "Invalid Claim ID format"}), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim:
-            return jsonify({"success": False, "error": "Not Found", "message": "Claim not found"}), 404
-
-        if not can_user_access_claim(claim, user_id, user_role):
-            return jsonify({"success": False, "error": "Unauthorized" if not user_id else "Forbidden"}), 401 if not user_id else 403
+        _, claim, auth_err = _authorize_claim_access(db, claim_id)
+        if auth_err:
+            return auth_err
 
     task_data = queue_manager.get_task_status(claim_id)
     if not task_data:
@@ -2279,16 +2133,11 @@ def retry_claim_task(claim_id: str):
     if not is_valid_claim_id_format(claim_id):
         return jsonify({"success": False, "error": "Invalid Claim ID format"}), 400
 
-    user_id = session.get("user_id")
-    user_role = session.get("role")
-
     with get_db_session() as db:
-        claim = db.query(Claim).filter_by(claim_id=claim_id).first()
-        if not claim:
-            return jsonify({"success": False, "error": "Not Found", "message": "Claim not found"}), 404
-
-        if not can_user_access_claim(claim, user_id, user_role):
-            return jsonify({"success": False, "error": "Unauthorized" if not user_id else "Forbidden"}), 401 if not user_id else 403
+        active_user, _, auth_err = _authorize_claim_access(db, claim_id)
+        if auth_err:
+            return auth_err
+        user_id = active_user.id
 
     task, is_new = queue_manager.enqueue_claim_task(
         claim_id=claim_id,

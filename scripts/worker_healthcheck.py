@@ -53,23 +53,33 @@ def is_worker_process_alive(proc_root: Path = Path("/proc"), self_pid: int | Non
     return False, "no active run_worker.py process found"
 
 
-def is_redis_reachable(redis_url: str, timeout_seconds: float = 2.0) -> Tuple[bool, str]:
-    """Verify Redis broker responsiveness via PING."""
+def is_redis_reachable(
+    redis_url: str,
+    timeout_seconds: float = 2.0,
+    redis_password: str | None = None,
+) -> Tuple[bool, str]:
+    """Verify Redis broker responsiveness via PING (with optional password env support)."""
     try:
         import redis
     except ImportError as exc:
         return False, f"redis package unavailable: {exc}"
 
+    from urllib.parse import urlsplit
+
     try:
-        client = redis.Redis.from_url(
-            redis_url,
-            socket_timeout=timeout_seconds,
-            socket_connect_timeout=timeout_seconds,
-        )
+        parsed = urlsplit(redis_url)
+        pw = redis_password if redis_password is not None else os.getenv("REDIS_PASSWORD", "").strip()
+        kwargs = {
+            "socket_timeout": timeout_seconds,
+            "socket_connect_timeout": timeout_seconds,
+        }
+        if parsed.password is None and pw:
+            kwargs["password"] = pw
+        client = redis.Redis.from_url(redis_url, **kwargs)
         ok = bool(client.ping())
         return (True, "redis ping ok") if ok else (False, "redis ping returned false")
     except Exception as exc:
-        return False, f"redis ping failed: {exc}"
+        return False, f"redis ping failed ({type(exc).__name__})"
 
 
 def check_worker_health(
@@ -86,7 +96,10 @@ def check_worker_health(
     effective_broker = (broker_type if broker_type is not None else os.getenv("QUEUE_BROKER_TYPE", "redis")).strip().lower()
     if effective_broker in ("redis", "auto"):
         url = (redis_url if redis_url is not None else os.getenv("REDIS_URL", "redis://redis:6379/0")).strip()
-        redis_ok, redis_msg = is_redis_reachable(url)
+        redis_ok, redis_msg = is_redis_reachable(
+            url,
+            redis_password=os.getenv("REDIS_PASSWORD", "").strip() or None,
+        )
         if not redis_ok:
             return False, f"{proc_msg}; {redis_msg}"
         return True, f"{proc_msg}; {redis_msg}"

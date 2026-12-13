@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # ClaimSense AI — Production Hardened Multi-Stage Dockerfile
 # Milestone: Phase 11 Production Containerization
 

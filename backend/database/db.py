@@ -24,7 +24,7 @@ from backend.database.models import (
     Report,
     ProcessingTask,
 )
-from backend.utils.logger import setup_logger
+from backend.utils.logger import redact_url_credentials, setup_logger
 
 logger = setup_logger("claimsense.database")
 
@@ -37,17 +37,38 @@ _schema_initialized: bool = False
 @event.listens_for(Engine, "connect")
 def set_sqlite_pragma(dbapi_connection, connection_record):
     """Enable foreign key constraints, busy timeout, and optional WAL mode on SQLite connections."""
+    if not dbapi_connection.__class__.__module__.startswith("sqlite3"):
+        return
     cursor = dbapi_connection.cursor()
     try:
         cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.execute("PRAGMA busy_timeout=5000")
+        busy_ms = int(os.getenv("SQLITE_BUSY_TIMEOUT_MS", "5000"))
+        cursor.execute(f"PRAGMA busy_timeout={max(1000, busy_ms)}")
         if os.getenv("SQLITE_WAL_MODE", "false").strip().lower() in ("true", "1", "yes"):
             cursor.execute("PRAGMA journal_mode=WAL")
             cursor.execute("PRAGMA synchronous=NORMAL")
-    except Exception:
-        pass
+            cursor.execute("PRAGMA wal_autocheckpoint=1000")
+    except Exception as exc:
+        logger.warning(f"SQLite PRAGMA configuration warning: {exc}")
     finally:
         cursor.close()
+
+
+def checkpoint_wal(engine: Optional[Engine] = None, mode: str = "PASSIVE") -> bool:
+    """Execute a safe SQLite WAL checkpoint (`PASSIVE`, `FULL`, `RESTART`, or `TRUNCATE`)."""
+    clean_mode = (mode or "PASSIVE").strip().upper()
+    if clean_mode not in ("PASSIVE", "FULL", "RESTART", "TRUNCATE"):
+        raise ValueError(f"Unsupported WAL checkpoint mode: {mode}")
+    target_engine = engine or _engine
+    if target_engine is None or target_engine.dialect.name != "sqlite":
+        return False
+    try:
+        with target_engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            conn.exec_driver_sql(f"PRAGMA wal_checkpoint({clean_mode})")
+        return True
+    except Exception as exc:
+        logger.warning(f"SQLite WAL checkpoint ({clean_mode}) warning: {exc}")
+        return False
 
 
 def is_database_initialized() -> bool:
@@ -122,10 +143,16 @@ def init_database(db_uri: str, create_schema: bool = True) -> Engine:
         raise
 
     _engine = engine
-    _SessionFactory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    _SessionFactory = sessionmaker(
+        autocommit=False,
+        autoflush=False,
+        bind=engine,
+    )
     _scoped_session = scoped_session(_SessionFactory)
     _schema_initialized = True
-    logger.info(f"Initialized database schema with URI: {db_uri} (create_schema={create_schema})")
+    logger.info(
+        f"Initialized database schema with URI: {redact_url_credentials(db_uri)} (create_schema={create_schema})"
+    )
     return engine
 
 

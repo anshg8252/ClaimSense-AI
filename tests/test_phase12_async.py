@@ -368,7 +368,26 @@ class TestPhase12AsyncProcessing(unittest.TestCase):
 
     # 9. Health Metrics Telemetry Includes Task Queue Counters
     def test_09_health_metrics_telemetry_includes_queue_telemetry(self):
-        """Verify /api/health/metrics provides task queue depth and status counts."""
+        """Verify /api/health/metrics provides task queue depth and status counts for assessors."""
+        with get_db_session() as db:
+            assessor = db.query(User).filter_by(username="phase12_assessor").first()
+            if not assessor:
+                assessor = User(
+                    username="phase12_assessor",
+                    email="p12assessor@claimsense.test",
+                    full_name="Phase 12 Assessor",
+                    role="assessor",
+                )
+                assessor.set_password("Password123!")
+                db.add(assessor)
+                db.commit()
+                db.refresh(assessor)
+            assessor_id = assessor.id
+
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = assessor_id
+            sess["role"] = "assessor"
+
         res = self.client.get("/api/health/metrics")
         self.assertEqual(res.status_code, 200)
         data = res.get_json()

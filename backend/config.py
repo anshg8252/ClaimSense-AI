@@ -1,7 +1,9 @@
 """Configuration module for ClaimSense AI backend (Hardened)."""
 import os
 import secrets
+from datetime import timedelta
 from pathlib import Path
+from urllib.parse import quote, urlsplit, urlunsplit
 from dotenv import load_dotenv
 
 # Base directory is project root
@@ -12,6 +14,7 @@ load_dotenv(BASE_DIR / ".env")
 
 KNOWN_INSECURE_SECRETS = {
     "claimsense-ai-dev-secret-key-change-in-production",
+    "dev-insecure-secret-key-claimsense-ai-local-only",
     "secret",
     "secret_key",
     "changeme",
@@ -21,11 +24,45 @@ KNOWN_INSECURE_SECRETS = {
     "password",
 }
 
+KNOWN_INSECURE_REDIS_PASSWORDS = {
+    "changeme",
+    "change-me",
+    "change-me-strong-redis-password",
+    "password",
+    "redis",
+    "secret",
+    "test",
+    "12345",
+}
+
+
+def build_authenticated_redis_url(redis_url: str, redis_password: str = "") -> str:
+    """Injects URL-encoded `redis_password` into `redis_url` when no password is already present."""
+    clean_url = (redis_url or "").strip()
+    clean_pw = (redis_password or "").strip()
+    if not clean_url or not clean_pw:
+        return clean_url
+    try:
+        parsed = urlsplit(clean_url)
+        if parsed.password is not None:
+            return clean_url
+        host = parsed.hostname or "localhost"
+        if ":" in host and not host.startswith("["):
+            host = f"[{host}]"
+        port = f":{parsed.port}" if parsed.port else ""
+        username = quote(parsed.username, safe="") if parsed.username else ""
+        encoded_pw = quote(clean_pw, safe="")
+        netloc = f"{username}:{encoded_pw}@{host}{port}"
+        return urlunsplit((parsed.scheme, netloc, parsed.path, parsed.query, parsed.fragment))
+    except Exception:
+        return clean_url
+
 
 class Config:
     """Base application configuration with environment security controls."""
 
     KNOWN_INSECURE_SECRETS = KNOWN_INSECURE_SECRETS
+    KNOWN_INSECURE_REDIS_PASSWORDS = KNOWN_INSECURE_REDIS_PASSWORDS
 
     # Project paths
     BASE_DIR = BASE_DIR
@@ -33,11 +70,13 @@ class Config:
     FRONTEND_DIR = BASE_DIR / "frontend"
     UPLOAD_FOLDER = BASE_DIR / os.getenv("UPLOAD_FOLDER", "uploads")
     REPORTS_FOLDER = BASE_DIR / os.getenv("REPORTS_FOLDER", "reports")
+    BACKUP_FOLDER = BASE_DIR / os.getenv("BACKUP_FOLDER", "backups")
     DATA_FOLDER = BASE_DIR / "data"
 
     # Environment & Debug settings
     FLASK_ENV = os.getenv("FLASK_ENV", "development").strip().lower()
-    DEBUG = os.getenv("FLASK_DEBUG", "True").strip().lower() in ("true", "1", "yes")
+    _raw_debug = os.getenv("FLASK_DEBUG", "True").strip().lower() in ("true", "1", "yes")
+    DEBUG = False if FLASK_ENV == "production" else _raw_debug
     IS_PRODUCTION = (FLASK_ENV == "production" or not DEBUG)
 
     # Server binding settings
@@ -76,6 +115,13 @@ class Config:
     except (ValueError, TypeError):
         MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 MB default
 
+    try:
+        MAX_IMAGE_PIXELS = int(os.getenv("MAX_IMAGE_PIXELS", 25_000_000))
+        if MAX_IMAGE_PIXELS <= 0:
+            raise ValueError()
+    except (ValueError, TypeError):
+        MAX_IMAGE_PIXELS = 25_000_000  # ~25 MP cap to block decompression bombs
+
     ALLOWED_EXTENSIONS = {"pdf", "png", "jpg", "jpeg", "docx"}
 
     # Database Configuration
@@ -83,6 +129,17 @@ class Config:
     SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", f"sqlite:///{DATABASE_PATH.as_posix()}")
 
     # Session & Cookie Security
+    try:
+        PERMANENT_SESSION_LIFETIME_MINUTES = int(
+            os.getenv("PERMANENT_SESSION_LIFETIME_MINUTES", 480)
+        )
+        if PERMANENT_SESSION_LIFETIME_MINUTES <= 0:
+            raise ValueError()
+    except (ValueError, TypeError):
+        PERMANENT_SESSION_LIFETIME_MINUTES = 480
+
+    PERMANENT_SESSION_LIFETIME = timedelta(minutes=PERMANENT_SESSION_LIFETIME_MINUTES)
+    SESSION_REFRESH_EACH_REQUEST = True
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     _raw_cookie_secure = os.getenv("SESSION_COOKIE_SECURE", "").strip().lower()
@@ -123,9 +180,17 @@ class Config:
     # Runtime constraint: Supported async execution uses a single application process
     # with ThreadedTaskBroker; enqueue coordination relies on process-local locking
     # (threading.RLock) and is not safe for multi-process or distributed Redis workers.
-    REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0").strip()
+    REDIS_PASSWORD = os.getenv("REDIS_PASSWORD", "").strip()
+    _RAW_REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0").strip()
+    REDIS_URL = build_authenticated_redis_url(_RAW_REDIS_URL, REDIS_PASSWORD)
     ASYNC_PROCESSING_ENABLED = os.getenv("ASYNC_PROCESSING_ENABLED", "false").strip().lower() in ("true", "1", "yes")
     QUEUE_BROKER_TYPE = os.getenv("QUEUE_BROKER_TYPE", "auto").strip().lower()  # auto, redis, threaded (single-process prototype)
+
+    # Backup retention & encryption
+    try:
+        BACKUP_RETENTION_DAYS = int(os.getenv("BACKUP_RETENTION_DAYS", "30"))
+    except (ValueError, TypeError):
+        BACKUP_RETENTION_DAYS = 30
     try:
         TASK_MAX_RETRIES = int(os.getenv("TASK_MAX_RETRIES", "3"))
     except (ValueError, TypeError):
@@ -140,5 +205,6 @@ class Config:
         """Ensure necessary runtime directories exist."""
         cls.UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
         cls.REPORTS_FOLDER.mkdir(parents=True, exist_ok=True)
+        cls.BACKUP_FOLDER.mkdir(parents=True, exist_ok=True)
         cls.DATA_FOLDER.mkdir(parents=True, exist_ok=True)
         cls.DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)

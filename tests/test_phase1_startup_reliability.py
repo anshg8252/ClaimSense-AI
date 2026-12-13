@@ -133,7 +133,8 @@ class TestPhase1StartupReliability(unittest.TestCase):
         data_partial = res_partial.get_json()
         self.assertFalse(data_partial["ready"])
         self.assertFalse(data_partial["checks"]["database"])
-        self.assertIn("processing_tasks", data_partial["details"].get("database_error", ""))
+        self.assertEqual(data_partial["details"].get("database_status"), "unavailable")
+        self.assertNotIn("database_error", data_partial["details"])
 
     def test_03_worker_skip_schema_init_requires_app_initialized_db_and_runs_no_ddl(self):
         """Worker with skip_schema_init=True fails closed on empty DB and executes zero DDL once ready."""

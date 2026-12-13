@@ -1,6 +1,6 @@
 """Authentication endpoints for ClaimSense AI (Phase 3 Hardened)."""
 import re
-from flask import Blueprint, jsonify, request, session
+from flask import Blueprint, current_app, jsonify, request, session
 from flask_wtf.csrf import generate_csrf
 from sqlalchemy import or_
 
@@ -35,7 +35,13 @@ def get_csrf_token():
     response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     response.headers["Pragma"] = "no-cache"
     response.headers["Expires"] = "0"
-    response.set_cookie("claimsense_csrf_token", token, samesite="Lax", httponly=False)
+    response.set_cookie(
+        "claimsense_csrf_token",
+        token,
+        samesite="Lax",
+        httponly=False,
+        secure=bool(current_app.config.get("SESSION_COOKIE_SECURE", False)),
+    )
     return response, 200
 
 
@@ -172,6 +178,7 @@ def login():
 
         # Rotate and establish secure session (mitigate session fixation)
         session.clear()
+        session.permanent = True
         session["user_id"] = user.id
         session["username"] = user.username
         session["role"] = user.role

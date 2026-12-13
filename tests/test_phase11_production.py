@@ -159,7 +159,10 @@ class TestPhase11ProductionHardening(unittest.TestCase):
 
     # 3. Telemetry Metrics Endpoint Test
     def test_03_telemetry_metrics_endpoint(self):
-        """Verify /api/health/metrics operational schema."""
+        """Verify /api/health/metrics operational schema for authenticated assessors."""
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = self.test_user_id
+            sess["role"] = "assessor"
         res = self.client.get("/api/health/metrics")
         self.assertEqual(res.status_code, 200)
         data = res.get_json()
@@ -167,6 +170,7 @@ class TestPhase11ProductionHardening(unittest.TestCase):
         self.assertIn("entity_counts", data)
         self.assertIn("uptime_seconds", data)
         self.assertGreaterEqual(data["entity_counts"]["users"], 1)
+        self.assertNotIn("platform", data)
 
     # 4. Correlation ID Propagation Test
     def test_04_request_correlation_id_injection(self):

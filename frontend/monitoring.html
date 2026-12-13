@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClaimSense AI — Local Operations Monitoring</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --border: #334155;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --ok: #22c55e;
+            --warn: #f59e0b;
+            --crit: #ef4444;
+            --accent: #38bdf8;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 24px;
+        }
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 14px;
+        }
+        h1 { margin: 0; font-size: 1.35rem; }
+        .sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+        .controls { display: flex; gap: 10px; align-items: center; }
+        button, a.btn {
+            background: var(--card);
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            text-decoration: none;
+            font-size: 0.88rem;
+        }
+        button:hover, a.btn:hover { border-color: var(--accent); }
+        .banner {
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            border: 1px solid var(--border);
+            background: var(--card);
+        }
+        .banner.warn { border-color: var(--warn); }
+        .banner.crit { border-color: var(--crit); }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 16px;
+        }
+        .card h2 {
+            margin: 0 0 10px 0;
+            font-size: 0.9rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        .kv { display: flex; justify-content: space-between; padding: 4px 0; font-size: 0.92rem; }
+        .pill {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 600;
+        }
+        .ok { background: rgba(34,197,94,0.16); color: var(--ok); }
+        .warn { background: rgba(245,158,11,0.16); color: var(--warn); }
+        .crit { background: rgba(239,68,68,0.16); color: var(--crit); }
+        .alert-item { padding: 8px 10px; border-radius: 6px; margin-top: 8px; background: rgba(15,23,42,0.6); }
+    </style>
+</head>
+<body>
+    <header>
+        <div>
+            <h1>ClaimSense AI — Local Production Monitoring</h1>
+            <div class="sub" id="last-updated">Loading telemetry...</div>
+        </div>
+        <div class="controls">
+            <a class="btn" href="/">Back to Portal</a>
+            <button type="button" id="btn-refresh">Refresh Now</button>
+        </div>
+    </header>
+
+    <div id="auth-notice" class="banner warn" style="display:none;"></div>
+    <div id="alerts-container" class="banner" style="display:none;"></div>
+
+    <section class="grid" id="metrics-grid">
+        <div class="card">
+            <h2>Core Readiness</h2>
+            <div id="card-readiness">Checking /api/health/ready...</div>
+        </div>
+        <div class="card">
+            <h2>Queue &amp; Worker</h2>
+            <div id="card-queue">Sign in as assessor/admin for queue metrics.</div>
+        </div>
+        <div class="card">
+            <h2>CPU, RAM &amp; Disk</h2>
+            <div id="card-system">Sign in as assessor/admin for host metrics.</div>
+        </div>
+        <div class="card">
+            <h2>SQLite &amp; Backups</h2>
+            <div id="card-db">Sign in as assessor/admin for storage metrics.</div>
+        </div>
+        <div class="card">
+            <h2>Redis Broker</h2>
+            <div id="card-redis">Sign in as assessor/admin for Redis memory.</div>
+        </div>
+        <div class="card">
+            <h2>API Latency &amp; Errors</h2>
+            <div id="card-latency">Sign in as assessor/admin for latency percentiles.</div>
+        </div>
+    </section>
+
+    <script>
+        function kvRow(label, value) {
+            const row = document.createElement("div");
+            row.className = "kv";
+            const l = document.createElement("span");
+            l.textContent = label;
+            const v = document.createElement("strong");
+            if (value instanceof Node) {
+                v.appendChild(value);
+            } else {
+                v.textContent = String(value);
+            }
+            row.appendChild(l);
+            row.appendChild(v);
+            return row;
+        }
+
+        function badge(ok, okText = "HEALTHY", badText = "DEGRADED") {
+            const s = document.createElement("span");
+            s.className = "pill " + (ok ? "ok" : "crit");
+            s.textContent = ok ? okText : badText;
+            return s;
+        }
+
+        function renderReadiness(data) {
+            const el = document.getElementById("card-readiness");
+            el.replaceChildren();
+            const c = data.checks || {};
+            const d = data.details || {};
+            el.appendChild(kvRow("Overall", badge(Boolean(data.ready), "READY", "NOT READY")));
+            el.appendChild(kvRow("Database", badge(Boolean(c.database), d.sqlite_journal_mode || "OK", "DOWN")));
+            el.appendChild(kvRow("Task Queue", badge(Boolean(c.task_queue), (d.task_broker || "OK").toUpperCase(), "DOWN")));
+            el.appendChild(kvRow("Storage", badge(Boolean(c.storage_uploads), "WRITABLE", "ERROR")));
+            el.appendChild(kvRow("EXP-04 Model", badge(Boolean(c.ml_model_present), "VERIFIED", "MISSING")));
+        }
+
+        function renderAlerts(alerts) {
+            const box = document.getElementById("alerts-container");
+            box.replaceChildren();
+            if (!alerts || alerts.length === 0) {
+                box.style.display = "block";
+                box.className = "banner";
+                box.textContent = "No active health warnings. All monitored thresholds are normal.";
+                return;
+            }
+            const hasCrit = alerts.some(a => a.severity === "CRITICAL");
+            box.style.display = "block";
+            box.className = "banner " + (hasCrit ? "crit" : "warn");
+            const title = document.createElement("strong");
+            title.textContent = `Active Health Warnings (${alerts.length})`;
+            box.appendChild(title);
+            for (const a of alerts) {
+                const item = document.createElement("div");
+                item.className = "alert-item";
+                const p = document.createElement("span");
+                p.className = "pill " + (a.severity === "CRITICAL" ? "crit" : "warn");
+                p.textContent = a.severity;
+                item.appendChild(p);
+                item.appendChild(document.createTextNode(` [${a.code}] ${a.message}`));
+                box.appendChild(item);
+            }
+        }
+
+        function renderMetrics(m) {
+            const q = m.queue || {};
+            const tc = q.task_counts || {};
+            const qEl = document.getElementById("card-queue");
+            qEl.replaceChildren(
+                kvRow("Broker", (q.active_broker || "unknown").toUpperCase()),
+                kvRow("Broker Healthy", badge(Boolean(q.broker_healthy))),
+                kvRow("Queue Depth", q.queue_depth ?? 0),
+                kvRow("Queued / Processing", `${tc.queued ?? 0} / ${tc.processing ?? 0}`),
+                kvRow("Completed / Failed", `${tc.completed ?? 0} / ${tc.failed ?? 0}`)
+            );
+
+            const d = m.disk || {};
+            const sysEl = document.getElementById("card-system");
+            sysEl.replaceChildren(
+                kvRow("App Uptime", `${m.uptime_seconds ?? 0} s`),
+                kvRow("CPU Usage", m.cpu_percent != null ? `${m.cpu_percent}%` : "N/A"),
+                kvRow("App RSS Memory", m.memory_rss_mb != null ? `${m.memory_rss_mb} MB` : "N/A"),
+                kvRow("System RAM", m.system_memory_percent != null ? `${m.system_memory_percent}%` : "N/A"),
+                kvRow("Disk Used", d.used_percent != null ? `${d.used_percent}% (${d.free_gb} GB free)` : "N/A")
+            );
+
+            const db = m.database || {};
+            const bk = m.backups || {};
+            const ec = m.entity_counts || {};
+            const dbEl = document.getElementById("card-db");
+            dbEl.replaceChildren(
+                kvRow("Users / Claims", `${ec.users ?? 0} / ${ec.claims ?? 0}`),
+                kvRow("SQLite DB Size", `${db.size_mb ?? 0} MB`),
+                kvRow("WAL Size", `${db.wal_size_mb ?? 0} MB (${db.journal_mode || "N/A"})`),
+                kvRow("Backups", `${bk.count ?? 0} (${bk.encrypted_count ?? 0} enc)`),
+                kvRow("Latest Backup Age", bk.latest_age_hours != null ? `${bk.latest_age_hours} h` : "None")
+            );
+
+            const r = m.redis || {};
+            const rEl = document.getElementById("card-redis");
+            rEl.replaceChildren(
+                kvRow("Status", badge(Boolean(r.healthy), "UP", "DOWN")),
+                kvRow("Used Memory", r.used_memory_mb != null ? `${r.used_memory_mb} MB` : "N/A"),
+                kvRow("Peak Memory", r.used_memory_peak_mb != null ? `${r.used_memory_peak_mb} MB` : "N/A"),
+                kvRow("Clients", r.connected_clients ?? "N/A")
+            );
+
+            const l = m.latency || {};
+            const lEl = document.getElementById("card-latency");
+            lEl.replaceChildren(
+                kvRow("Tracked Requests", l.total_requests ?? 0),
+                kvRow("Avg / p50", `${l.avg_ms ?? 0} / ${l.p50_ms ?? 0} ms`),
+                kvRow("p95 / p99", `${l.p95_ms ?? 0} / ${l.p99_ms ?? 0} ms`),
+                kvRow("4xx / 5xx Errors", `${l.error_4xx ?? 0} / ${l.error_5xx ?? 0}`)
+            );
+
+            renderAlerts(m.alerts || []);
+        }
+
+        async function refreshDashboard() {
+            const authNotice = document.getElementById("auth-notice");
+            try {
+                const readyRes = await fetch("/api/health/ready", { credentials: "same-origin" });
+                const readyData = await readyRes.json();
+                renderReadiness(readyData);
+            } catch (e) {
+                document.getElementById("card-readiness").textContent = "Readiness probe unreachable.";
+            }
+
+            try {
+                const mRes = await fetch("/api/health/metrics", { credentials: "same-origin" });
+                if (mRes.status === 401 || mRes.status === 403) {
+                    authNotice.style.display = "block";
+                    authNotice.textContent = "Sign in to the ClaimSense portal as an assessor or administrator to view detailed operational metrics and alerts.";
+                } else if (mRes.ok) {
+                    authNotice.style.display = "none";
+                    renderMetrics(await mRes.json());
+                }
+            } catch (e) {
+                authNotice.style.display = "block";
+                authNotice.textContent = "Unable to query /api/health/metrics.";
+            }
+            document.getElementById("last-updated").textContent = `Last updated: ${new Date().toLocaleString()}`;
+        }
+
+        document.getElementById("btn-refresh").addEventListener("click", refreshDashboard);
+        refreshDashboard();
+        setInterval(refreshDashboard, 15000);
+    </script>
+</body>
+</html>

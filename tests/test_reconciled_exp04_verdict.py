@@ -591,6 +591,7 @@ def test_benchmark_provenance_separation(reconciled_app):
     assert exp04["overall_metrics"]["map50"] == pytest.approx(0.71350, abs=1e-4)
 
     client = reconciled_app.test_client()
+    _login(client, reconciled_app.config["REC_OWNER_ID"])
     vs = client.get("/api/vision/status")
     assert vs.status_code == 200
     data = vs.get_json()
@@ -1768,6 +1769,7 @@ def test_aud01_serve_production_defaults_and_linux_auto_single_worker(monkeypatc
         return None
 
     monkeypatch.setattr(serve_prod.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(serve_prod.platform, "platform", lambda: "Linux-x86_64")
     monkeypatch.setattr(py_subproc, "run", fake_run)
 
     serve_prod.run_server(host="127.0.0.1", port=5001, threads=8, server_type="auto")

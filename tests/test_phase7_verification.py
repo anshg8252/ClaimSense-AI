@@ -78,6 +78,22 @@ class TestPhase7CrossSourceVerification(unittest.TestCase):
 
         with cls.app.app_context():
             init_database(CustomConfig.SQLALCHEMY_DATABASE_URI)
+            from backend.database.db import get_db_session
+            from backend.database.models import User
+
+            with get_db_session() as db:
+                if not db.query(User).filter_by(id=1).first():
+                    admin_user = User(
+                        id=1,
+                        username="admin",
+                        email="admin@claimsense.test",
+                        full_name="Test Admin",
+                        role="admin",
+                        is_active=True,
+                    )
+                    admin_user.set_password("AdminPassword123!")
+                    db.add(admin_user)
+                    db.commit()
 
     @classmethod
     def tearDownClass(cls):

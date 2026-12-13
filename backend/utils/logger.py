@@ -2,10 +2,47 @@
 import json
 import logging
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
+from urllib.parse import urlsplit, urlunsplit
+
+_SECRET_PATTERN = re.compile(r"([a-zA-Z][a-zA-Z0-9+.-]*://[^:\s/@]*:)([^@\s]+)(@)")
+_KV_SECRET_PATTERN = re.compile(
+    r"(?i)\b(secret_key|redis_password|backup_encryption_key|password|passwd|csrf_token|api_key|authorization|cookie)\s*([=:])\s*([^\s,;'\"]+)"
+)
+_BEARER_PATTERN = re.compile(r"(?i)\b(Bearer)\s+[A-Za-z0-9._\-+/=]+")
+
+
+def redact_url_credentials(url: str) -> str:
+    """Mask embedded username/password credentials in connection URLs before logging."""
+    if not url:
+        return url
+    try:
+        parsed = urlsplit(str(url))
+        if parsed.password is None and parsed.username is None:
+            return str(url)
+        host = parsed.hostname or ""
+        if ":" in host and not host.startswith("["):
+            host = f"[{host}]"
+        port = f":{parsed.port}" if parsed.port else ""
+        masked_auth = "***:***" if parsed.username else ":***"
+        netloc = f"{masked_auth}@{host}{port}"
+        return urlunsplit((parsed.scheme, netloc, parsed.path, parsed.query, parsed.fragment))
+    except Exception:
+        return _SECRET_PATTERN.sub(r"\1***\3", str(url))
+
+
+def redact_sensitive_text(message: str) -> str:
+    """Scrub URL passwords, bearer tokens, and secret key-value assignments from log strings."""
+    if not message:
+        return message
+    cleaned = _SECRET_PATTERN.sub(r"\1***\3", str(message))
+    cleaned = _BEARER_PATTERN.sub(r"\1 ***", cleaned)
+    cleaned = _KV_SECRET_PATTERN.sub(r"\1\2***", cleaned)
+    return cleaned
 
 
 class JsonFormatter(logging.Formatter):
@@ -16,7 +53,7 @@ class JsonFormatter(logging.Formatter):
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "level": record.levelname,
             "logger": record.name,
-            "message": record.getMessage(),
+            "message": redact_sensitive_text(record.getMessage()),
         }
 
         # Include request context if present
@@ -25,7 +62,7 @@ class JsonFormatter(logging.Formatter):
                 log_obj[attr] = getattr(record, attr)
 
         if record.exc_info:
-            log_obj["exception"] = self.formatException(record.exc_info)
+            log_obj["exception"] = redact_sensitive_text(self.formatException(record.exc_info))
 
         return json.dumps(log_obj)
 

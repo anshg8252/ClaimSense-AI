@@ -61,6 +61,7 @@ class RedisTaskBroker:
     """Redis-backed task broker using Redis list / queue protocol."""
 
     QUEUE_KEY = "claimsense:tasks:claims"
+    PROCESSING_KEY = "claimsense:tasks:processing"
 
     def __init__(self, redis_url: str):
         self.redis_url = redis_url
@@ -70,7 +71,11 @@ class RedisTaskBroker:
     def _connect(self):
         try:
             import redis
-            self._client = redis.Redis.from_url(self.redis_url, socket_timeout=2.0)
+            self._client = redis.Redis.from_url(
+                self.redis_url,
+                socket_timeout=5.0,
+                socket_connect_timeout=2.0,
+            )
             self._client.ping()
         except Exception:
             self._client = None
@@ -82,6 +87,7 @@ class RedisTaskBroker:
             try:
                 return bool(self._client.ping())
             except Exception:
+                self._client = None
                 return False
         return False
 
@@ -98,7 +104,62 @@ class RedisTaskBroker:
             return True
         except Exception as exc:
             logger.error(f"Failed to push task '{task_id}' to Redis queue: {exc}")
+            self._client = None
             return False
+
+    def ack_task(self, raw_payload: bytes | str) -> bool:
+        """Remove processed payload from Redis in-flight processing list."""
+        if not self._client or raw_payload is None:
+            return False
+        try:
+            return bool(self._client.lrem(self.PROCESSING_KEY, 1, raw_payload))
+        except Exception as exc:
+            logger.warning(f"Failed to acknowledge task in Redis processing list: {exc}")
+            return False
+
+    def list_known_task_ids(self) -> Optional[set[str]]:
+        """Return task_ids currently queued or in-flight in Redis, or None if unavailable."""
+        if not self.is_healthy():
+            return None
+        try:
+            known: set[str] = set()
+            for key in (self.QUEUE_KEY, self.PROCESSING_KEY):
+                for raw in self._client.lrange(key, 0, -1):
+                    try:
+                        decoded = raw.decode("utf-8") if isinstance(raw, bytes) else raw
+                        obj = json.loads(decoded)
+                        tid = obj.get("task_id")
+                        if tid:
+                            known.add(str(tid))
+                    except Exception:
+                        continue
+            return known
+        except Exception:
+            return None
+
+    def requeue_orphaned_processing_entries(self, active_db_queued_ids: set[str]) -> int:
+        """Move any Redis in-flight entries for DB QUEUED tasks back to the main queue."""
+        if not self.is_healthy() or not hasattr(self._client, "lrange"):
+            return 0
+        moved = 0
+        try:
+            entries = self._client.lrange(self.PROCESSING_KEY, 0, -1)
+            for raw in entries:
+                try:
+                    decoded = raw.decode("utf-8") if isinstance(raw, bytes) else raw
+                    obj = json.loads(decoded)
+                    tid = obj.get("task_id")
+                    if tid in active_db_queued_ids:
+                        if self._client.lrem(self.PROCESSING_KEY, 1, raw):
+                            self._client.rpush(self.QUEUE_KEY, raw)
+                            moved += 1
+                    elif tid is None:
+                        self._client.lrem(self.PROCESSING_KEY, 1, raw)
+                except Exception:
+                    continue
+        except Exception as exc:
+            logger.warning(f"Redis processing-list reconciliation failed: {exc}")
+        return moved
 
     def get_queue_depth(self) -> int:
         if self.is_healthy():
@@ -134,9 +195,13 @@ class TaskManager:
         self._initialized = True
 
     def get_active_broker_name(self) -> str:
-        """Determines active broker: 'redis' if available and requested, else 'threaded'."""
-        broker_type = getattr(Config, "QUEUE_BROKER_TYPE", "auto")
-        if broker_type in ("redis", "auto") and self.redis_broker and self.redis_broker.is_healthy():
+        """Determines active broker: strict 'redis' when requested, else auto/threaded."""
+        broker_type = str(getattr(Config, "QUEUE_BROKER_TYPE", "auto")).strip().lower()
+        if broker_type == "redis":
+            return "redis"
+        if broker_type in ("threaded", "sqlite"):
+            return "threaded"
+        if self.redis_broker and self.redis_broker.is_healthy():
             return "redis"
         return "threaded"
 
@@ -277,30 +342,43 @@ class TaskManager:
 
         active_broker = self.get_active_broker_name()
         queue_depth = 0
-        if active_broker == "redis" and self.redis_broker:
-            queue_depth = self.redis_broker.get_queue_depth()
+        if active_broker == "redis":
+            broker_healthy = bool(self.redis_broker and self.redis_broker.is_healthy())
+            if broker_healthy:
+                queue_depth = self.redis_broker.get_queue_depth()
+        else:
+            broker_healthy = bool(self.threaded_broker and self.threaded_broker.is_healthy())
 
         return {
             "active_broker": active_broker,
-            "broker_healthy": True,
+            "broker_healthy": broker_healthy,
             "queue_depth": queue_depth,
             "task_counts": counts,
         }
 
     def _dispatch_task(self, task_id: str, claim_id: str) -> Tuple[bool, Optional[str]]:
-        """Dispatches an already-committed task through Redis first (when active), else ThreadedBroker."""
+        """Dispatches an already-committed task through the active broker without silent downgrade in strict Redis mode."""
         active_broker = self.get_active_broker_name()
+        broker_type = str(getattr(Config, "QUEUE_BROKER_TYPE", "auto")).strip().lower()
         enqueued = False
         dispatch_error: Optional[str] = None
 
-        if active_broker == "redis" and self.redis_broker:
+        if active_broker == "redis":
+            if not self.redis_broker:
+                return False, "Redis broker is not configured."
             try:
                 enqueued = bool(self.redis_broker.enqueue(task_id=task_id, claim_id=claim_id))
                 if enqueued:
                     logger.info(f"Task '{task_id}' enqueued to Redis for claim '{claim_id}'.")
+                else:
+                    dispatch_error = "Redis broker is unavailable or rejected enqueue."
             except Exception as redis_exc:
                 dispatch_error = str(redis_exc)
                 logger.error(f"Redis dispatch exception for task '{task_id}': {redis_exc}")
+
+            # Fail closed when QUEUE_BROKER_TYPE=redis rather than silently falling back to in-process threads
+            if broker_type == "redis":
+                return enqueued, dispatch_error
 
         if not enqueued:
             try:
@@ -378,6 +456,39 @@ class TaskManager:
                         task.completed_at = now
                         task.updated_at = now
                     recovered += 1
+
+                # Also reconcile orphaned QUEUED tasks whose payload disappeared from Redis before DB claim
+                if self.get_active_broker_name() == "redis" and self.redis_broker:
+                    known_redis_ids = self.redis_broker.list_known_task_ids()
+                    if known_redis_ids is not None:
+                        orphaned_queued = (
+                            db.query(ProcessingTask)
+                            .filter(
+                                ProcessingTask.status == "QUEUED",
+                                ProcessingTask.updated_at < cutoff,
+                            )
+                            .all()
+                        )
+                        for q_task in orphaned_queued:
+                            if q_task.task_id in known_redis_ids:
+                                continue
+                            if (q_task.retry_count or 0) < (q_task.max_retries or 3):
+                                q_task.retry_count = (q_task.retry_count or 0) + 1
+                                q_task.updated_at = now
+                                q_task.error_message = (
+                                    f"Orphaned queued task re-dispatched ({q_task.retry_count}/{q_task.max_retries})"
+                                )
+                                to_dispatch.append((q_task.task_id, q_task.claim_id))
+                            else:
+                                q_task.status = "FAILED"
+                                q_task.error_code = "TASK_TIMEOUT"
+                                q_task.error_message = (
+                                    "Orphaned queued task exceeded retry budget before worker claim."
+                                )
+                                q_task.completed_at = now
+                                q_task.updated_at = now
+                            recovered += 1
+
                 if recovered > 0:
                     db.commit()
 

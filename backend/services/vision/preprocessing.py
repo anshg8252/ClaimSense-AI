@@ -1,10 +1,13 @@
 """Image preprocessing utilities for Phase 5 vehicle damage detection."""
 
 import os
+import warnings
 from pathlib import Path
 from typing import Tuple, Union, Optional, Dict, Any, List
 from PIL import Image, ImageOps
 import numpy as np
+
+from backend.utils.validators import configure_pillow_limits
 
 try:
     import cv2
@@ -39,37 +42,49 @@ def load_and_preprocess_image(
     and returns both PIL.Image and NumPy RGB array along with image metadata.
     """
     metadata: Dict[str, Any] = {}
+    max_pixels = configure_pillow_limits()
 
-    if isinstance(image_input, (str, Path)):
-        img_path = Path(image_input)
-        is_valid, err = validate_image_file(img_path)
-        if not is_valid:
-            raise ValueError(err)
-        pil_img = Image.open(img_path)
-        metadata["source_path"] = str(img_path)
-        metadata["file_name"] = img_path.name
-        metadata["file_size_bytes"] = img_path.stat().st_size
-    elif isinstance(image_input, bytes):
-        import io
-        pil_img = Image.open(io.BytesIO(image_input))
-        metadata["source_type"] = "bytes"
-        metadata["file_size_bytes"] = len(image_input)
-    elif isinstance(image_input, Image.Image):
-        pil_img = image_input.copy()
-        metadata["source_type"] = "pil_image"
-    else:
-        raise TypeError(f"Unsupported image input type: {type(image_input)}")
-
-    # 1. Normalize EXIF orientation (crucial for mobile/tablet accident photos)
     try:
-        pil_img = ImageOps.exif_transpose(pil_img)
-    except Exception:
-        # Some images might have malformed EXIF headers; ignore transpose safely
-        pass
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            if isinstance(image_input, (str, Path)):
+                img_path = Path(image_input)
+                is_valid, err = validate_image_file(img_path)
+                if not is_valid:
+                    raise ValueError(err)
+                pil_img = Image.open(img_path)
+                metadata["source_path"] = str(img_path)
+                metadata["file_name"] = img_path.name
+                metadata["file_size_bytes"] = img_path.stat().st_size
+            elif isinstance(image_input, bytes):
+                import io
+                pil_img = Image.open(io.BytesIO(image_input))
+                metadata["source_type"] = "bytes"
+                metadata["file_size_bytes"] = len(image_input)
+            elif isinstance(image_input, Image.Image):
+                pil_img = image_input.copy()
+                metadata["source_type"] = "pil_image"
+            else:
+                raise TypeError(f"Unsupported image input type: {type(image_input)}")
 
-    # 2. Standardize color mode to RGB
-    if pil_img.mode != "RGB":
-        pil_img = pil_img.convert("RGB")
+            width, height = pil_img.size
+            if width <= 0 or height <= 0 or (width * height) > max_pixels:
+                raise ValueError(
+                    f"Image pixel dimensions ({width}x{height}) exceed safety limit ({max_pixels} pixels)."
+                )
+
+            # 1. Normalize EXIF orientation (crucial for mobile/tablet accident photos)
+            try:
+                pil_img = ImageOps.exif_transpose(pil_img)
+            except Exception:
+                # Some images might have malformed EXIF headers; ignore transpose safely
+                pass
+
+            # 2. Standardize color mode to RGB
+            if pil_img.mode != "RGB":
+                pil_img = pil_img.convert("RGB")
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+        raise ValueError(f"Image rejected due to decompression bomb protection: {exc}") from exc
 
     width, height = pil_img.size
     metadata["width"] = width

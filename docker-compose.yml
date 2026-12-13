@@ -6,7 +6,28 @@ services:
     image: redis:7-alpine
     container_name: claimsense-redis
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    user: "999:999"
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly yes --appendfsync everysec --save 60 1 --requirepass "$$REDIS_PASSWORD"
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD:?REDIS_PASSWORD must be set in environment or .env}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
     volumes:
       - claimsense_redis:/data
     expose:
@@ -14,7 +35,7 @@ services:
     networks:
       - claimsense-net
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli --no-auth-warning ping | grep -q PONG"]
       interval: 10s
       timeout: 3s
       retries: 3
@@ -25,19 +46,40 @@ services:
       dockerfile: Dockerfile
     container_name: claimsense-app
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+    mem_limit: 4g
+    cpus: 4.0
+    pids_limit: 256
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
     environment:
+      - HOME=/tmp
       - FLASK_ENV=production
       - FLASK_DEBUG=0
       - HOST=0.0.0.0
       - PORT=5001
       - SQLITE_WAL_MODE=true
+      - SQLITE_BUSY_TIMEOUT_MS=15000
       - JSON_LOGGING=true
+      - YOLO_CONFIG_DIR=/tmp/Ultralytics
+      - MPLCONFIGDIR=/tmp/matplotlib
       - SECRET_KEY=${SECRET_KEY:?SECRET_KEY must be set in environment or .env}
       - DATABASE_PATH=${DATABASE_PATH:-/app/data/claimsense.db}
       - UPLOAD_FOLDER=${UPLOAD_FOLDER:-/app/uploads}
       - REPORTS_FOLDER=${REPORTS_FOLDER:-/app/reports}
-      - CORS_ALLOWED_ORIGINS=http://localhost,http://127.0.0.1,http://localhost:5001
+      - BACKUP_FOLDER=${BACKUP_FOLDER:-/app/backups}
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost,http://127.0.0.1,http://localhost:5001}
       - REDIS_URL=redis://redis:6379/0
+      - REDIS_PASSWORD=${REDIS_PASSWORD:?REDIS_PASSWORD must be set in environment or .env}
       - QUEUE_BROKER_TYPE=redis
       - ASYNC_PROCESSING_ENABLED=true
       - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-}
@@ -59,7 +101,7 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
-
+  
   worker:
     build:
       context: .
@@ -67,16 +109,37 @@ services:
     container_name: claimsense-worker
     restart: unless-stopped
     command: ["python", "scripts/run_worker.py", "--broker", "redis", "--skip-schema-init"]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+    mem_limit: 4g
+    cpus: 4.0
+    pids_limit: 256
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
     environment:
+      - HOME=/tmp
       - FLASK_ENV=production
       - SECRET_KEY=${SECRET_KEY:?SECRET_KEY must be set in environment or .env}
       - DATABASE_PATH=${DATABASE_PATH:-/app/data/claimsense.db}
       - UPLOAD_FOLDER=${UPLOAD_FOLDER:-/app/uploads}
       - REPORTS_FOLDER=${REPORTS_FOLDER:-/app/reports}
+      - BACKUP_FOLDER=${BACKUP_FOLDER:-/app/backups}
+      - YOLO_CONFIG_DIR=/tmp/Ultralytics
+      - MPLCONFIGDIR=/tmp/matplotlib
       - REDIS_URL=redis://redis:6379/0
+      - REDIS_PASSWORD=${REDIS_PASSWORD:?REDIS_PASSWORD must be set in environment or .env}
       - QUEUE_BROKER_TYPE=redis
       - ASYNC_PROCESSING_ENABLED=true
       - SQLITE_WAL_MODE=true
+      - SQLITE_BUSY_TIMEOUT_MS=15000
       - JSON_LOGGING=true
     volumes:
       - claimsense_data:/app/data
@@ -101,8 +164,30 @@ services:
     image: nginx:1.25-alpine
     container_name: claimsense-nginx
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - NET_BIND_SERVICE
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx:rw,noexec,nosuid,size=64m
+      - /var/run:rw,noexec,nosuid,size=16m
+      - /tmp:rw,noexec,nosuid,size=16m
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 128
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
     ports:
-      - "80:80"
+      - "127.0.0.1:80:80"
     volumes:
       - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./deploy/nginx/conf.d:/etc/nginx/conf.d:ro
@@ -112,6 +197,64 @@ services:
         condition: service_healthy
     networks:
       - claimsense-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  backup:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: claimsense-backup
+    profiles: ["backup"]
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - |
+        if [ -n "$$BACKUP_ENCRYPTION_KEY" ]; then
+          exec python scripts/backup_database.py --db /app/data/claimsense.db --dest /app/backups --retention-days "$${BACKUP_RETENTION_DAYS:-30}" --encrypt --loop --interval-hours 24
+        else
+          echo "[WARN] BACKUP_ENCRYPTION_KEY unset; running unencrypted local SQLite snapshots" >&2
+          exec python scripts/backup_database.py --db /app/data/claimsense.db --dest /app/backups --retention-days "$${BACKUP_RETENTION_DAYS:-30}" --loop --interval-hours 24
+        fi
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+    environment:
+      - HOME=/tmp
+      - DATABASE_PATH=${DATABASE_PATH:-/app/data/claimsense.db}
+      - BACKUP_RETENTION_DAYS=${BACKUP_RETENTION_DAYS:-30}
+      - BACKUP_ENCRYPTION_KEY=${BACKUP_ENCRYPTION_KEY:-}
+    volumes:
+      - claimsense_data:/app/data
+      - claimsense_backups:/app/backups
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - claimsense-net
+    healthcheck:
+      test: ["CMD-SHELL", "grep -qa backup_database.py /proc/[0-9]*/cmdline || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
 volumes:
   claimsense_data:
