@@ -1,0 +1,280 @@
+{
+  "experiment_id": "EXP-05C-WORKER-RECOVERY",
+  "started_at_utc": "2026-12-13T00:25:30.048008+00:00",
+  "finished_at_utc": "2026-12-13T00:26:42.041184+00:00",
+  "synthetic_user": "res_wrk_62848e03",
+  "warmup_claim_id": "CLM-20261213-N3ZQ",
+  "config": {
+    "experiment_id": "EXP-05C-WORKER-RECOVERY",
+    "base_url": "http://127.0.0.1",
+    "tasks_per_run": 3,
+    "repeated_runs": 3,
+    "poll_interval_seconds": 0.5,
+    "task_timeout_seconds": 120,
+    "restart_recovery_targets": [
+      "worker",
+      "redis"
+    ]
+  },
+  "task_counts": {
+    "total_measured_tasks": 9,
+    "completed": 9,
+    "failed": 0,
+    "total_retries": 0
+  },
+  "pooled_task_timings_s": {
+    "queue_wait_s": {
+      "n": 9,
+      "mean": 0.0241,
+      "std": 0.0105,
+      "ci95_half_width": 0.0081,
+      "ci95_low": 0.016,
+      "ci95_high": 0.0321,
+      "min": 0.0079,
+      "max": 0.0358
+    },
+    "execution_s": {
+      "n": 9,
+      "mean": 0.5195,
+      "std": 0.0107,
+      "ci95_half_width": 0.0082,
+      "ci95_low": 0.5113,
+      "ci95_high": 0.5277,
+      "min": 0.5092,
+      "max": 0.5348
+    },
+    "e2e_s": {
+      "n": 9,
+      "mean": 0.5678,
+      "std": 0.0181,
+      "ci95_half_width": 0.0139,
+      "ci95_low": 0.5538,
+      "ci95_high": 0.5817,
+      "min": 0.5365,
+      "max": 0.5944
+    }
+  },
+  "run_level_timings_s": {
+    "queue_wait_s": {
+      "n": 3,
+      "mean": 0.0241,
+      "std": 0.0081,
+      "ci95_half_width": 0.02,
+      "ci95_low": 0.004,
+      "ci95_high": 0.0441,
+      "min": 0.0171,
+      "max": 0.0329
+    },
+    "execution_s": {
+      "n": 3,
+      "mean": 0.5195,
+      "std": 0.0055,
+      "ci95_half_width": 0.0138,
+      "ci95_low": 0.5057,
+      "ci95_high": 0.5332,
+      "min": 0.5161,
+      "max": 0.5259
+    },
+    "e2e_s": {
+      "n": 3,
+      "mean": 0.5678,
+      "std": 0.0148,
+      "ci95_half_width": 0.0368,
+      "ci95_low": 0.531,
+      "ci95_high": 0.6045,
+      "min": 0.5589,
+      "max": 0.5848
+    }
+  },
+  "e2e_verdict_and_pdf_check": {
+    "verified_claim_id": "CLM-20261213-CAS6",
+    "verdict_http_status": 200,
+    "final_verdict": "MANUAL_REVIEW",
+    "report_pdf_http_status": 200,
+    "report_pdf_magic_valid": true
+  },
+  "restart_recovery_trials": [
+    {
+      "target": "claimsense-worker",
+      "trial": 1,
+      "restart_plus_healthy_s": 9.786,
+      "container_healthy": true,
+      "interrupted_claim_id": "CLM-20261213-VGXK",
+      "post_restart_status": "completed",
+      "manual_retry_triggered": false
+    },
+    {
+      "target": "claimsense-worker",
+      "trial": 2,
+      "restart_plus_healthy_s": 7.522,
+      "container_healthy": true,
+      "interrupted_claim_id": "CLM-20261213-7I64",
+      "post_restart_status": "completed",
+      "manual_retry_triggered": false
+    },
+    {
+      "target": "claimsense-worker",
+      "trial": 3,
+      "restart_plus_healthy_s": 7.421,
+      "container_healthy": true,
+      "interrupted_claim_id": "CLM-20261213-PNG2",
+      "post_restart_status": "completed",
+      "manual_retry_triggered": false
+    },
+    {
+      "target": "claimsense-redis",
+      "trial": 1,
+      "restart_plus_healthy_s": 11.212,
+      "container_healthy": true,
+      "api_ready_after_restart": true
+    },
+    {
+      "target": "claimsense-redis",
+      "trial": 2,
+      "restart_plus_healthy_s": 11.214,
+      "container_healthy": true,
+      "api_ready_after_restart": true
+    },
+    {
+      "target": "claimsense-redis",
+      "trial": 3,
+      "restart_plus_healthy_s": 11.356,
+      "container_healthy": true,
+      "api_ready_after_restart": true
+    }
+  ],
+  "restart_recovery_summary_s": {
+    "worker_restart": {
+      "n": 3,
+      "mean": 8.243,
+      "std": 1.3372,
+      "ci95_half_width": 3.3219,
+      "ci95_low": 4.9211,
+      "ci95_high": 11.5649,
+      "min": 7.421,
+      "max": 9.786
+    },
+    "redis_restart": {
+      "n": 3,
+      "mean": 11.2607,
+      "std": 0.0826,
+      "ci95_half_width": 0.2051,
+      "ci95_low": 11.0556,
+      "ci95_high": 11.4658,
+      "min": 11.212,
+      "max": 11.356
+    }
+  },
+  "resource_telemetry_steady": {
+    "containers": {
+      "claimsense-redis": {
+        "cpu_percent_str": "0.72%",
+        "mem_usage_str": "7.617MiB / 512MiB",
+        "mem_used_parsed": "7.617MiB",
+        "mem_percent_str": "1.49%",
+        "status": "running",
+        "restart_count": 0,
+        "health": "healthy"
+      },
+      "claimsense-app": {
+        "cpu_percent_str": "0.04%",
+        "mem_usage_str": "465.2MiB / 4GiB",
+        "mem_used_parsed": "465.2MiB",
+        "mem_percent_str": "11.36%",
+        "status": "running",
+        "restart_count": 0,
+        "health": "healthy"
+      },
+      "claimsense-worker": {
+        "cpu_percent_str": "0.34%",
+        "mem_usage_str": "390.8MiB / 4GiB",
+        "mem_used_parsed": "390.8MiB",
+        "mem_percent_str": "9.54%",
+        "status": "running",
+        "restart_count": 0,
+        "health": "healthy"
+      },
+      "claimsense-nginx": {
+        "cpu_percent_str": "0.00%",
+        "mem_usage_str": "16.07MiB / 256MiB",
+        "mem_used_parsed": "16.07MiB",
+        "mem_percent_str": "6.28%",
+        "status": "running",
+        "restart_count": 0,
+        "health": "healthy"
+      },
+      "claimsense-backup": {
+        "cpu_percent_str": "0.00%",
+        "mem_usage_str": "15.48MiB / 256MiB",
+        "mem_used_parsed": "15.48MiB",
+        "mem_percent_str": "6.05%",
+        "status": "running",
+        "restart_count": 0,
+        "health": "healthy"
+      }
+    },
+    "storage": {
+      "sqlite_db_bytes": 606208,
+      "sqlite_db_mb": 0.5781,
+      "sqlite_wal_bytes": 4165352,
+      "sqlite_shm_bytes": 32768,
+      "container_disk_free_gb": 916.99
+    }
+  },
+  "resource_telemetry_post_recovery": {
+    "containers": {
+      "claimsense-redis": {
+        "cpu_percent_str": "0.59%",
+        "mem_usage_str": "5.508MiB / 512MiB",
+        "mem_used_parsed": "5.508MiB",
+        "mem_percent_str": "1.08%",
+        "status": "running",
+        "restart_count": 0,
+        "health": "healthy"
+      },
+      "claimsense-app": {
+        "cpu_percent_str": "0.03%",
+        "mem_usage_str": "482.3MiB / 4GiB",
+        "mem_used_parsed": "482.3MiB",
+        "mem_percent_str": "11.78%",
+        "status": "running",
+        "restart_count": 0,
+        "health": "healthy"
+      },
+      "claimsense-worker": {
+        "cpu_percent_str": "0.22%",
+        "mem_usage_str": "352.2MiB / 4GiB",
+        "mem_used_parsed": "352.2MiB",
+        "mem_percent_str": "8.60%",
+        "status": "running",
+        "restart_count": 0,
+        "health": "healthy"
+      },
+      "claimsense-nginx": {
+        "cpu_percent_str": "0.00%",
+        "mem_usage_str": "14.96MiB / 256MiB",
+        "mem_used_parsed": "14.96MiB",
+        "mem_percent_str": "5.84%",
+        "status": "running",
+        "restart_count": 0,
+        "health": "healthy"
+      },
+      "claimsense-backup": {
+        "cpu_percent_str": "0.00%",
+        "mem_usage_str": "15.15MiB / 256MiB",
+        "mem_used_parsed": "15.15MiB",
+        "mem_percent_str": "5.92%",
+        "status": "running",
+        "restart_count": 0,
+        "health": "healthy"
+      }
+    },
+    "storage": {
+      "sqlite_db_bytes": 675840,
+      "sqlite_db_mb": 0.6445,
+      "sqlite_wal_bytes": 4165352,
+      "sqlite_shm_bytes": 32768,
+      "container_disk_free_gb": 916.99
+    }
+  }
+}

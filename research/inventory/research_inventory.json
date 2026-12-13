@@ -1,0 +1,156 @@
+{
+  "generated_at_utc": "2026-12-13T00:22:36.325098+00:00",
+  "repository_root": "C:\\Users\\grava\\OneDrive\\Desktop\\major\\ClaimSense-AI",
+  "environment": {
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "machine": "AMD64",
+    "processor": "AMD64 Family 25 Model 124 Stepping 0, AuthenticAMD",
+    "cpu_logical_count": 12,
+    "psutil": "7.2.2",
+    "ram_total_gb": 15.23,
+    "ram_available_gb": 4.13,
+    "disk_free_gb": 12.57,
+    "disk_total_gb": 275.9,
+    "torch": "2.15.0+cpu",
+    "torchvision": "0.29.2+cpu",
+    "ultralytics": "not_installed",
+    "cv2": "5.1.0",
+    "flask": "3.1.3",
+    "sqlalchemy": "2.1.10",
+    "redis": "5.3.1",
+    "PIL": "11.3.0",
+    "matplotlib": "3.11.2",
+    "docx": "1.2.0",
+    "reportlab": "5.1.0",
+    "fitz": "1.28.2",
+    "numpy": "2.4.6",
+    "torch_cuda_available": false,
+    "torch_cuda_device_count": 0,
+    "host_gpu_nvidia_smi": "NVIDIA GeForce RTX 2050, 4096 MiB, 610.91"
+  },
+  "checkpoints": [
+    {
+      "path": "models/cardd4000/yolov8n_best.pt",
+      "size_bytes": 6492970,
+      "size_mb": 6.1922,
+      "sha256": "B70D917C3FB00FDE5BE53516F5ADEF1CC13D77EDBFA3382FE15C26B5C679BD9E",
+      "immutable_preservation": false
+    },
+    {
+      "path": "models/cardd4000/yolov8s_best.pt",
+      "size_bytes": 22505450,
+      "size_mb": 21.4629,
+      "sha256": "691BE3124F59F17E621A4F35221C16386BB96D33B4E99A058611A24231DC8003",
+      "immutable_preservation": true
+    },
+    {
+      "path": "models/phase5/best.pt",
+      "size_bytes": 6472234,
+      "size_mb": 6.1724,
+      "sha256": "90D489E46FF8521EDFF88D522F0FEFFA164AC38A53B84700594C02A69E515565",
+      "immutable_preservation": false
+    }
+  ],
+  "datasets": [
+    {
+      "name": "CarDD_300",
+      "path": "datasets/CarDD_300",
+      "total_files": 305,
+      "image_files": 0,
+      "yolo_label_files": 300,
+      "yaml_configs": [
+        "datasets/CarDD_300/data.yaml"
+      ],
+      "live_eval_status": "BLOCKED_IMAGES_NOT_AVAILABLE_LOCALLY"
+    },
+    {
+      "name": "CarDD_DomainAdaptation_v1",
+      "path": "datasets/CarDD_DomainAdaptation_v1",
+      "total_files": 14,
+      "image_files": 0,
+      "yolo_label_files": 0,
+      "yaml_configs": [],
+      "live_eval_status": "BLOCKED_IMAGES_NOT_AVAILABLE_LOCALLY"
+    },
+    {
+      "name": "CarDD_Independent_Val_v1",
+      "path": "datasets/CarDD_Independent_Val_v1",
+      "total_files": 113,
+      "image_files": 0,
+      "yolo_label_files": 0,
+      "yaml_configs": [],
+      "live_eval_status": "BLOCKED_IMAGES_NOT_AVAILABLE_LOCALLY"
+    },
+    {
+      "name": "phase9_20_benchmark",
+      "path": "datasets/phase9_20_benchmark",
+      "total_files": 1,
+      "image_files": 0,
+      "yolo_label_files": 0,
+      "yaml_configs": [
+        "datasets/phase9_20_benchmark/dataset.yaml"
+      ],
+      "live_eval_status": "BLOCKED_IMAGES_NOT_AVAILABLE_LOCALLY"
+    }
+  ],
+  "historical_reports": [
+    {
+      "path": "reports/cardd4000/exp04_evaluation_results.json",
+      "size_bytes": 3476,
+      "sha256": "91D96F33DF406CCFB49FD1A6456A06B91E5BBB32490D145FA7BDDF4404DC4451",
+      "immutable_preservation": true,
+      "summary_keys": [
+        "baseline_cardd4000_test",
+        "batch1_latency_metrics",
+        "benchmark_type",
+        "dataset",
+        "dataset_short",
+        "device",
+        "evaluation_timestamp",
+        "historical_phase5_cardd300",
+        "latency_metrics",
+        "model_architecture",
+        "model_name",
+        "model_sha256",
+        "model_weights",
+        "num_annotations",
+        "num_test_images",
+        "overall_metrics",
+        "per_class_metrics",
+        "sample_count",
+        "split"
+      ]
+    },
+    {
+      "path": "reports/phase5/evaluation_results.json",
+      "size_bytes": 1527,
+      "sha256": "A5A4515BF334DD70EBF211979DA6BDC17A392EAB58F4BC77F0E01319AE0C5CC5",
+      "immutable_preservation": true,
+      "summary_keys": [
+        "dataset",
+        "evaluation_timestamp",
+        "latency_ms",
+        "model_architecture",
+        "model_size_mb",
+        "model_weights",
+        "num_test_images",
+        "overall_metrics",
+        "per_class_metrics",
+        "sample_count",
+        "split"
+      ]
+    },
+    {
+      "path": "reports/phase5/evaluation_metrics.csv",
+      "size_bytes": 356,
+      "sha256": "880ACD70F6B3E5DF8D1D816BFC6E91E8D8364E7558F62B13CE5F92E76FF5948F",
+      "immutable_preservation": true
+    }
+  ],
+  "limitations_recorded": [
+    "Raw CarDD-4000 and CarDD-300 image files are excluded from Git (.gitignore); only label files and manifests exist locally, so fresh ground-truth mAP/confusion-matrix runs are BLOCKED.",
+    "Host has NVIDIA GeForce RTX 2050 (nvidia-smi), but active Python 3.11 environment has CPU-only PyTorch (+cpu), so live local inference runs execute on CPU.",
+    "Statistical packages scipy and pandas are not installed; analysis uses Python stdlib statistics/math Student-t confidence intervals."
+  ]
+}

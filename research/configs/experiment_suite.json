@@ -1,0 +1,43 @@
+{
+  "suite_id": "CLAIMSENSE-PHASE5-2026",
+  "seed": 42,
+  "model_eval": {
+    "experiment_id": "EXP-05A-MODEL-LATENCY-CPU",
+    "device": "cpu",
+    "imgsz": 640,
+    "conf": 0.15,
+    "iou": 0.45,
+    "batch_size": 1,
+    "warmup_runs": 2,
+    "measured_iterations_per_run": 10,
+    "repeated_runs": 3,
+    "checkpoints": [
+      "models/cardd4000/yolov8s_best.pt",
+      "models/cardd4000/yolov8n_best.pt",
+      "models/phase5/best.pt"
+    ],
+    "historical_reports": [
+      "reports/cardd4000/exp04_evaluation_results.json",
+      "reports/phase5/evaluation_results.json"
+    ]
+  },
+  "api_perf": {
+    "experiment_id": "EXP-05B-API-PERF",
+    "base_url": "http://127.0.0.1",
+    "concurrency_levels": [1, 2, 4],
+    "warmup_requests": 5,
+    "requests_per_run_read": 30,
+    "requests_per_run_claim_submit": 3,
+    "repeated_runs": 3,
+    "timeout_seconds": 30
+  },
+  "worker_recovery": {
+    "experiment_id": "EXP-05C-WORKER-RECOVERY",
+    "base_url": "http://127.0.0.1",
+    "tasks_per_run": 3,
+    "repeated_runs": 3,
+    "poll_interval_seconds": 0.5,
+    "task_timeout_seconds": 120,
+    "restart_recovery_targets": ["worker", "redis"]
+  }
+}

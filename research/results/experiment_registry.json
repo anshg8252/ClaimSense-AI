@@ -1,0 +1,49 @@
+{
+  "project": "ClaimSense AI",
+  "created_at_utc": "2026-12-13T00:22:36.325098+00:00",
+  "baseline_immutable_hashes": {
+    "models/cardd4000/yolov8s_best.pt": "691BE3124F59F17E621A4F35221C16386BB96D33B4E99A058611A24231DC8003",
+    "reports/cardd4000/exp04_evaluation_results.json": "91D96F33DF406CCFB49FD1A6456A06B91E5BBB32490D145FA7BDDF4404DC4451",
+    "reports/phase5/evaluation_results.json": "A5A4515BF334DD70EBF211979DA6BDC17A392EAB58F4BC77F0E01319AE0C5CC5",
+    "reports/phase5/evaluation_metrics.csv": "880ACD70F6B3E5DF8D1D816BFC6E91E8D8364E7558F62B13CE5F92E76FF5948F"
+  },
+  "experiments": {
+    "EXP-05A-MODEL-LATENCY-CPU": {
+      "experiment_id": "EXP-05A-MODEL-LATENCY-CPU",
+      "type": "model_inference_latency_and_footprint",
+      "started_at_utc": "2026-12-13T00:23:30.711267+00:00",
+      "finished_at_utc": "2026-12-13T00:23:40.865327+00:00",
+      "status": "COMPLETED_LATENCY_FOOTPRINT_WITH_GT_BLOCKED",
+      "seed": 42,
+      "outputs": [
+        "research/results/exp_05a_model_eval.json",
+        "research/results/exp_05a_model_latency_raw.csv",
+        "research/logs/exp_05a_model_eval.log"
+      ]
+    },
+    "EXP-05B-API-PERF": {
+      "experiment_id": "EXP-05B-API-PERF",
+      "type": "api_latency_and_throughput",
+      "started_at_utc": "2026-12-13T00:24:58.390721+00:00",
+      "finished_at_utc": "2026-12-13T00:25:09.735405+00:00",
+      "status": "COMPLETED",
+      "outputs": [
+        "research/results/exp_05b_api_perf.json",
+        "research/results/exp_05b_api_perf_raw.csv",
+        "research/logs/exp_05b_api_perf.log"
+      ]
+    },
+    "EXP-05C-WORKER-RECOVERY": {
+      "experiment_id": "EXP-05C-WORKER-RECOVERY",
+      "type": "worker_queue_recovery_and_resource_telemetry",
+      "started_at_utc": "2026-12-13T00:25:30.048008+00:00",
+      "finished_at_utc": "2026-12-13T00:26:42.041184+00:00",
+      "status": "COMPLETED",
+      "outputs": [
+        "research/results/exp_05c_worker_recovery.json",
+        "research/results/exp_05c_worker_tasks_raw.csv",
+        "research/logs/exp_05c_worker_recovery.log"
+      ]
+    }
+  }
+}

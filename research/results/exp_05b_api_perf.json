@@ -1,0 +1,390 @@
+{
+  "experiment_id": "EXP-05B-API-PERF",
+  "started_at_utc": "2026-12-13T00:24:58.390721+00:00",
+  "finished_at_utc": "2026-12-13T00:25:09.735405+00:00",
+  "base_url": "http://127.0.0.1",
+  "synthetic_user": "res_api_b79f05ad",
+  "seed_claim_id": "CLM-20261213-1J68",
+  "config": {
+    "experiment_id": "EXP-05B-API-PERF",
+    "base_url": "http://127.0.0.1",
+    "concurrency_levels": [
+      1,
+      2,
+      4
+    ],
+    "warmup_requests": 5,
+    "requests_per_run_read": 30,
+    "requests_per_run_claim_submit": 3,
+    "repeated_runs": 3,
+    "timeout_seconds": 30
+  },
+  "docker_stats_before": {
+    "claimsense-redis": {
+      "cpu_percent": "0.71%",
+      "mem_usage": "6.906MiB / 512MiB",
+      "mem_percent": "1.35%"
+    },
+    "claimsense-app": {
+      "cpu_percent": "0.04%",
+      "mem_usage": "435.6MiB / 4GiB",
+      "mem_percent": "10.64%"
+    },
+    "claimsense-worker": {
+      "cpu_percent": "0.34%",
+      "mem_usage": "361.4MiB / 4GiB",
+      "mem_percent": "8.82%"
+    },
+    "claimsense-nginx": {
+      "cpu_percent": "0.00%",
+      "mem_usage": "15.2MiB / 256MiB",
+      "mem_percent": "5.94%"
+    },
+    "claimsense-backup": {
+      "cpu_percent": "0.00%",
+      "mem_usage": "15.63MiB / 256MiB",
+      "mem_percent": "6.11%"
+    }
+  },
+  "docker_stats_after": {
+    "claimsense-redis": {
+      "cpu_percent": "0.67%",
+      "mem_usage": "7.461MiB / 512MiB",
+      "mem_percent": "1.46%"
+    },
+    "claimsense-app": {
+      "cpu_percent": "0.04%",
+      "mem_usage": "457.7MiB / 4GiB",
+      "mem_percent": "11.18%"
+    },
+    "claimsense-worker": {
+      "cpu_percent": "0.24%",
+      "mem_usage": "361.5MiB / 4GiB",
+      "mem_percent": "8.83%"
+    },
+    "claimsense-nginx": {
+      "cpu_percent": "0.00%",
+      "mem_usage": "15.46MiB / 256MiB",
+      "mem_percent": "6.04%"
+    },
+    "claimsense-backup": {
+      "cpu_percent": "0.00%",
+      "mem_usage": "15.29MiB / 256MiB",
+      "mem_percent": "5.97%"
+    }
+  },
+  "summaries": [
+    {
+      "workload": "GET /api/health/ready",
+      "concurrency": 1,
+      "repeated_runs": 3,
+      "requests_per_run": 30,
+      "total_requests": 90,
+      "successful_requests": 90,
+      "http_error_count": 0,
+      "timeout_count": 0,
+      "error_rate_percent": 0.0,
+      "status_code_counts": {
+        "200": 90
+      },
+      "pooled_latency_ms": {
+        "mean": 8.6768,
+        "std": 6.6643,
+        "p50": 5.7432,
+        "p95": 24.0844,
+        "p99": 27.2067,
+        "min": 3.9028,
+        "max": 29.7122
+      },
+      "run_level_mean_latency_ms": {
+        "n": 3,
+        "mean": 8.6768,
+        "std": 0.3578,
+        "ci95_half_width": 0.8888,
+        "ci95_low": 7.788,
+        "ci95_high": 9.5656
+      },
+      "run_level_throughput_rps": {
+        "n": 3,
+        "mean": 109.4442,
+        "std": 4.2268,
+        "ci95_half_width": 10.4998,
+        "ci95_low": 98.9443,
+        "ci95_high": 119.944
+      }
+    },
+    {
+      "workload": "GET /api/health/ready",
+      "concurrency": 2,
+      "repeated_runs": 3,
+      "requests_per_run": 30,
+      "total_requests": 90,
+      "successful_requests": 90,
+      "http_error_count": 0,
+      "timeout_count": 0,
+      "error_rate_percent": 0.0,
+      "status_code_counts": {
+        "200": 90
+      },
+      "pooled_latency_ms": {
+        "mean": 11.7878,
+        "std": 8.4956,
+        "p50": 8.3851,
+        "p95": 30.1756,
+        "p99": 33.2276,
+        "min": 3.7208,
+        "max": 35.8499
+      },
+      "run_level_mean_latency_ms": {
+        "n": 3,
+        "mean": 11.7878,
+        "std": 1.7928,
+        "ci95_half_width": 4.4537,
+        "ci95_low": 7.3341,
+        "ci95_high": 16.2414
+      },
+      "run_level_throughput_rps": {
+        "n": 3,
+        "mean": 163.8101,
+        "std": 27.8257,
+        "ci95_half_width": 69.123,
+        "ci95_low": 94.6872,
+        "ci95_high": 232.9331
+      }
+    },
+    {
+      "workload": "GET /api/health/ready",
+      "concurrency": 4,
+      "repeated_runs": 3,
+      "requests_per_run": 30,
+      "total_requests": 90,
+      "successful_requests": 90,
+      "http_error_count": 0,
+      "timeout_count": 0,
+      "error_rate_percent": 0.0,
+      "status_code_counts": {
+        "200": 90
+      },
+      "pooled_latency_ms": {
+        "mean": 20.7636,
+        "std": 9.7507,
+        "p50": 21.1213,
+        "p95": 37.6159,
+        "p99": 45.0235,
+        "min": 4.031,
+        "max": 47.0466
+      },
+      "run_level_mean_latency_ms": {
+        "n": 3,
+        "mean": 20.7636,
+        "std": 1.3225,
+        "ci95_half_width": 3.2853,
+        "ci95_low": 17.4783,
+        "ci95_high": 24.049
+      },
+      "run_level_throughput_rps": {
+        "n": 3,
+        "mean": 172.3858,
+        "std": 8.8522,
+        "ci95_half_width": 21.99,
+        "ci95_low": 150.3958,
+        "ci95_high": 194.3757
+      }
+    },
+    {
+      "workload": "GET /api/claims/<id>",
+      "concurrency": 1,
+      "repeated_runs": 3,
+      "requests_per_run": 30,
+      "total_requests": 90,
+      "successful_requests": 90,
+      "http_error_count": 0,
+      "timeout_count": 0,
+      "error_rate_percent": 0.0,
+      "status_code_counts": {
+        "200": 90
+      },
+      "pooled_latency_ms": {
+        "mean": 15.5781,
+        "std": 9.6034,
+        "p50": 10.4307,
+        "p95": 34.3067,
+        "p99": 34.9225,
+        "min": 7.1064,
+        "max": 35.0259
+      },
+      "run_level_mean_latency_ms": {
+        "n": 3,
+        "mean": 15.5781,
+        "std": 3.5459,
+        "ci95_half_width": 8.8084,
+        "ci95_low": 6.7697,
+        "ci95_high": 24.3865
+      },
+      "run_level_throughput_rps": {
+        "n": 3,
+        "mean": 64.2555,
+        "std": 15.2195,
+        "ci95_half_width": 37.8073,
+        "ci95_low": 26.4482,
+        "ci95_high": 102.0628
+      }
+    },
+    {
+      "workload": "GET /api/claims/<id>",
+      "concurrency": 2,
+      "repeated_runs": 3,
+      "requests_per_run": 30,
+      "total_requests": 90,
+      "successful_requests": 90,
+      "http_error_count": 0,
+      "timeout_count": 0,
+      "error_rate_percent": 0.0,
+      "status_code_counts": {
+        "200": 90
+      },
+      "pooled_latency_ms": {
+        "mean": 18.2956,
+        "std": 7.8385,
+        "p50": 16.6697,
+        "p95": 33.7652,
+        "p99": 39.5977,
+        "min": 7.5314,
+        "max": 41.4869
+      },
+      "run_level_mean_latency_ms": {
+        "n": 3,
+        "mean": 18.2956,
+        "std": 1.1183,
+        "ci95_half_width": 2.778,
+        "ci95_low": 15.5176,
+        "ci95_high": 21.0737
+      },
+      "run_level_throughput_rps": {
+        "n": 3,
+        "mean": 104.6955,
+        "std": 8.8565,
+        "ci95_half_width": 22.0007,
+        "ci95_low": 82.6949,
+        "ci95_high": 126.6962
+      }
+    },
+    {
+      "workload": "GET /api/claims/<id>",
+      "concurrency": 4,
+      "repeated_runs": 3,
+      "requests_per_run": 30,
+      "total_requests": 90,
+      "successful_requests": 90,
+      "http_error_count": 0,
+      "timeout_count": 0,
+      "error_rate_percent": 0.0,
+      "status_code_counts": {
+        "200": 90
+      },
+      "pooled_latency_ms": {
+        "mean": 43.5259,
+        "std": 11.6809,
+        "p50": 43.748,
+        "p95": 63.5907,
+        "p99": 71.9481,
+        "min": 13.1403,
+        "max": 72.6643
+      },
+      "run_level_mean_latency_ms": {
+        "n": 3,
+        "mean": 43.5259,
+        "std": 1.1962,
+        "ci95_half_width": 2.9716,
+        "ci95_low": 40.5543,
+        "ci95_high": 46.4975
+      },
+      "run_level_throughput_rps": {
+        "n": 3,
+        "mean": 88.4979,
+        "std": 1.5926,
+        "ci95_half_width": 3.9564,
+        "ci95_low": 84.5415,
+        "ci95_high": 92.4542
+      }
+    },
+    {
+      "workload": "POST /api/claims/<id>/verdict",
+      "concurrency": 1,
+      "repeated_runs": 3,
+      "requests_per_run": 6,
+      "total_requests": 18,
+      "successful_requests": 18,
+      "http_error_count": 0,
+      "timeout_count": 0,
+      "error_rate_percent": 0.0,
+      "status_code_counts": {
+        "200": 18
+      },
+      "pooled_latency_ms": {
+        "mean": 26.7201,
+        "std": 9.1942,
+        "p50": 22.2875,
+        "p95": 43.6625,
+        "p99": 44.2244,
+        "min": 19.0633,
+        "max": 44.3649
+      },
+      "run_level_mean_latency_ms": {
+        "n": 3,
+        "mean": 26.7201,
+        "std": 2.6017,
+        "ci95_half_width": 6.4629,
+        "ci95_low": 20.2573,
+        "ci95_high": 33.183
+      },
+      "run_level_throughput_rps": {
+        "n": 3,
+        "mean": 36.6415,
+        "std": 3.6083,
+        "ci95_half_width": 8.9636,
+        "ci95_low": 27.678,
+        "ci95_high": 45.6051
+      }
+    },
+    {
+      "workload": "POST /api/claims/<id>/verdict",
+      "concurrency": 2,
+      "repeated_runs": 3,
+      "requests_per_run": 6,
+      "total_requests": 18,
+      "successful_requests": 18,
+      "http_error_count": 0,
+      "timeout_count": 0,
+      "error_rate_percent": 0.0,
+      "status_code_counts": {
+        "200": 18
+      },
+      "pooled_latency_ms": {
+        "mean": 44.0027,
+        "std": 11.4206,
+        "p50": 45.4802,
+        "p95": 59.0625,
+        "p99": 70.2688,
+        "min": 24.7567,
+        "max": 73.0704
+      },
+      "run_level_mean_latency_ms": {
+        "n": 3,
+        "mean": 44.0027,
+        "std": 3.6803,
+        "ci95_half_width": 9.1424,
+        "ci95_low": 34.8602,
+        "ci95_high": 53.1451
+      },
+      "run_level_throughput_rps": {
+        "n": 3,
+        "mean": 42.9947,
+        "std": 2.2815,
+        "ci95_half_width": 5.6675,
+        "ci95_low": 37.3271,
+        "ci95_high": 48.6622
+      }
+    }
+  ]
+}
